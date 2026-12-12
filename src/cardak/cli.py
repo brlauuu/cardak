@@ -886,7 +886,7 @@ def _deck_link(path: Path) -> Link:
     try:
         key = read_key(web_key_path())
     except (WebKeyError, OSError) as e:
-        return Link(None, f"No usable key: {e}. Run `cardak web setup`.")
+        return Link(None, f"No usable key: {e}")  # the error says what fixes it
     if web.host in ("0.0.0.0", "::", "") and lan.lan_address() is None:
         return Link(None, "No network address found; connect to your Wi-Fi and press `m` again.")
     return Link(_web_url(web, key), _host_note(web), lambda: _web_serving(web))

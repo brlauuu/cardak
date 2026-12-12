@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 from logfix import FakeLog
-from textual.binding import Binding
 from textual.pilot import Pilot
 from textual.widgets import Input, Static, Tree
+from textual.widgets._footer import FooterKey
 from textual.widgets.tree import TreeNode
 
 from cardak.collectors.machine import MachineSample
@@ -2447,5 +2447,5 @@ async def test_m_is_in_the_footer() -> None:
     async with app.run_test(size=(200, 40)) as pilot:
         await settle(app, pilot)
         assert ("m", "Mobile") in [
-            (b.key, b.description) for b in app.BINDINGS if isinstance(b, Binding) and b.show
+            (key.key, key.description) for key in app.screen.query(FooterKey) if key.display
         ]

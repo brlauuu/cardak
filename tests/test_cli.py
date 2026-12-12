@@ -1065,9 +1065,10 @@ def test_deck_link_open_key_is_refused(web_setup) -> None:
     _enable_web(cfg)
     web_key_path().chmod(0o644)
     link = _deck_link(cfg)
-    assert link.url is None and link.note
-    assert link.note.startswith("No usable key: ") and "chmod 600" in link.note
-    assert link.note.endswith("Run `cardak web setup`.")
+    path = web_key_path()
+    # `cardak web setup` refuses an open key too: the note names only what fixes it
+    assert link.url is None
+    assert link.note == f"No usable key: {path} is readable by others; run chmod 600 {path}"
 
 
 def test_deck_link_no_lan_address(web_setup, monkeypatch) -> None:
@@ -1156,12 +1157,17 @@ def test_web_setup_still_says_a_loopback_host_is_local(web_setup, capsys) -> Non
 
 def test_deck_link_imports_no_segno(tmp_path: Path) -> None:
     config = tmp_path / "p.toml"
-    config.write_text("[web]\nenabled = true\n")
+    config.write_text('[web]\nenabled = true\nhost = "127.0.0.1"\n')
+    key = tmp_path / "cardak" / "web_key"
+    key.parent.mkdir()
+    key.write_text("k" * 43 + "\n")
+    key.chmod(0o600)
     script = (
         "import sys\n"
         "from pathlib import Path\n"
         "from cardak.cli import _deck_link\n"
-        f"_deck_link(Path({str(config)!r}))\n"
+        f"link = _deck_link(Path({str(config)!r}))\n"
+        "assert link.url and link.url.endswith('#k=' + 'k' * 43), link\n"  # the whole path ran
         "assert 'segno' not in sys.modules\n"
     )
     env = os.environ | {"XDG_CONFIG_HOME": str(tmp_path), "XDG_STATE_HOME": str(tmp_path)}

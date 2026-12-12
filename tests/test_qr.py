@@ -212,10 +212,15 @@ async def test_probe_after_close_is_dropped() -> None:
     app = Host(Link(URL, serving=slow))
     async with app.run_test(size=(120, 40)) as pilot:
         await pilot.pause()
+        screen = app.screen
+        assert isinstance(screen, QrScreen)
         await pilot.press("escape")
         await pilot.pause()
+        laid_out: list[object] = []
+        screen._lay_out = laid_out.append  # type: ignore[method-assign]
         release.set()
         assert done.wait(5)
-        await pilot.pause(0.1)
+        await pilot.pause(0.2)
         assert not isinstance(app.screen, QrScreen)
-        assert app.is_running
+        assert not laid_out and not screen._unserved  # nothing reaches a closed dialog
+        assert not screen._unserved
