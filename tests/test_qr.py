@@ -104,24 +104,52 @@ async def test_small_window_shows_link_without_code() -> None:
 async def test_fit_follows_the_codes_size() -> None:
     for url, fits in ((URL, True), (LONG, False)):
         app = Host(Link(url))
-        async with app.run_test(size=(100, 32)) as pilot:
+        async with app.run_test(size=(100, 26)) as pilot:
             await settle(pilot)
             assert (shown(app, "#qr-code") is not None) is fits
             assert (shown(app, "#qr-small") is None) is fits
 
 
-async def test_the_whole_dialog_is_on_screen_when_the_code_is_shown() -> None:
+def on_screen(app: App[None]) -> bool:
+    box, screen = app.screen.query_one("#qr").region, app.size
+    last = [w for w in app.screen.query("#qr Static") if w.display][-1].region
+    inside = box.x >= 0 and box.y >= 0 and box.right <= screen.width
+    return inside and box.bottom <= screen.height and last.bottom < box.bottom + 1
+
+
+async def test_roomy_when_there_are_rows_to_spare() -> None:
     app = Host(Link(URL, "a note", serving=lambda: False))
-    async with app.run_test(size=(80, 34)) as pilot:  # exactly the rows it needs
+    async with app.run_test(size=(80, 30)) as pilot:  # exactly the rows the padded box needs
         await settle(pilot)
-        assert shown(app, "#qr-code") is not None
-        assert shown(app, "#qr-serving") is not None
-        box = app.screen.query_one("#qr").region
-        assert box.y >= 0 and box.bottom <= 34 and box.x >= 0 and box.right <= 80
-        assert app.screen.query_one("#qr-keys").region.bottom < box.bottom
-    async with Host(Link(URL, "a note", serving=lambda: False)).run_test(size=(80, 33)) as pilot:
+        assert shown(app, "#qr-code") is not None and shown(app, "#qr-serving") is not None
+        assert not app.screen.query_one("#qr").has_class("tight")
+        assert on_screen(app)
+
+
+async def test_a_24_row_terminal_shows_the_code_without_padding() -> None:
+    app = Host(Link(URL, serving=lambda: False))
+    async with app.run_test(size=(100, 24)) as pilot:
         await settle(pilot)
-        assert shown(pilot.app, "#qr-code") is None  # one row short
+        assert shown(app, "#qr-code") == qr_text(URL).plain
+        assert shown(app, "#qr-serving") == NOT_SERVING
+        assert app.screen.query_one("#qr").has_class("tight")
+        assert on_screen(app)
+
+
+async def test_one_row_short_shows_the_link_alone() -> None:
+    app = Host(Link(URL, serving=lambda: False))
+    async with app.run_test(size=(100, 23)) as pilot:
+        await settle(pilot)
+        assert shown(app, "#qr-code") is None and shown(app, "#qr-small") == TOO_SMALL
+        assert on_screen(app)
+
+
+async def test_title_and_keys_are_on_the_border() -> None:
+    app = Host(Link(URL))
+    async with app.run_test(size=(120, 40)) as pilot:
+        await settle(pilot)
+        box = app.screen.query_one("#qr")
+        assert box.border_title == "Phone page" and box.border_subtitle == "Esc: close"
 
 
 async def test_resize_swaps_code_and_link() -> None:

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from logfix import FakeLog
+from textual.binding import Binding
 from textual.pilot import Pilot
 from textual.widgets import Input, Static, Tree
 from textual.widgets.tree import TreeNode
@@ -2383,3 +2384,68 @@ async def test_w_hides_the_inactive_projects() -> None:
         await pilot.press("w")
         await pilot.pause()
         assert labels(app) == [str(nothing_waiting_label())]
+
+
+QR_URL = "http://192.168.1.20:8765/#k=" + "k" * 43
+
+
+async def test_m_opens_the_qr_dialog() -> None:
+    from cardak.ui.qr import Link, QrScreen
+
+    app = DeckApp(StubSource(SNAP), interval=3600, web_link=lambda: Link(QR_URL))
+    async with app.run_test(size=(120, 40)) as pilot:
+        await settle(app, pilot)
+        await pilot.press("m")
+        await settle(app, pilot)
+        assert isinstance(app.screen, QrScreen)
+        assert str(app.screen.query_one("#qr-link", Static).render()) == QR_URL
+
+
+async def test_m_asks_for_the_link_each_time() -> None:
+    from cardak.ui.qr import Link
+
+    asked: list[int] = []
+
+    def link() -> Link:
+        asked.append(1)
+        return Link(QR_URL + str(len(asked)))
+
+    app = DeckApp(StubSource(SNAP), interval=3600, web_link=link)
+    async with app.run_test(size=(120, 40)) as pilot:
+        await settle(app, pilot)
+        await pilot.press("m", "escape", "m")
+        await settle(app, pilot)
+        assert len(asked) == 2
+        assert str(app.screen.query_one("#qr-link", Static).render()) == QR_URL + "2"
+
+
+async def test_m_twice_closes() -> None:
+    from cardak.ui.qr import Link, QrScreen
+
+    app = DeckApp(StubSource(SNAP), interval=3600, web_link=lambda: Link(QR_URL))
+    async with app.run_test(size=(120, 40)) as pilot:
+        await settle(app, pilot)
+        depth = len(app.screen_stack)
+        await pilot.press("m", "m")
+        await settle(app, pilot)
+        assert not isinstance(app.screen, QrScreen)
+        assert len(app.screen_stack) == depth
+
+
+async def test_m_without_a_link_source_does_nothing() -> None:
+    app = DeckApp(StubSource(SNAP), interval=3600)
+    async with app.run_test(size=(120, 40)) as pilot:
+        await settle(app, pilot)
+        depth = len(app.screen_stack)
+        await pilot.press("m")
+        await settle(app, pilot)
+        assert len(app.screen_stack) == depth
+
+
+async def test_m_is_in_the_footer() -> None:
+    app = DeckApp(StubSource(SNAP), interval=3600)
+    async with app.run_test(size=(200, 40)) as pilot:
+        await settle(app, pilot)
+        assert ("m", "Mobile") in [
+            (b.key, b.description) for b in app.BINDINGS if isinstance(b, Binding) and b.show
+        ]

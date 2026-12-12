@@ -3,6 +3,7 @@
 The screen knows nothing about the web view: `cli.py` hands it a `Link`.
 """
 
+import sys
 import textwrap
 from collections.abc import Callable
 from contextlib import suppress
@@ -62,13 +63,15 @@ class QrScreen(ModalScreen[None]):
     CSS = """
     QrScreen { align: center middle; }
     #qr {
-        width: 80; max-width: 100%; height: auto; align-horizontal: center;
-        border: round $accent; padding: 1 2; background: $surface;
+        width: 80; max-width: 100%; height: auto;
+        border: round $accent; padding: 0 2 1 2; background: $surface;
+        border-title-style: bold; border-subtitle-color: $text-muted;
     }
     #qr Static { margin-top: 1; }
+    #qr.tight { padding: 0 2; }
+    #qr.tight Static { margin-top: 0; }
     #qr-code { width: auto; }
-    #qr #qr-title { margin-top: 0; text-style: bold; }
-    #qr-small, #qr-keys { color: $text-muted; }
+    #qr-small { color: $text-muted; }
     #qr-serving { color: $warning; }
     """
 
@@ -79,14 +82,14 @@ class QrScreen(ModalScreen[None]):
         self._unserved = False
 
     def compose(self) -> ComposeResult:
-        with Vertical(id="qr"):  # Text: a link and a config error are free text, not markup
-            yield Static(Text("Phone page"), id="qr-title")
+        with Vertical(id="qr") as box:  # Text: a link and a config error are free text, not markup
+            box.border_title = "Phone page"
+            box.border_subtitle = "Esc: close"
             yield Static(self._code or "", id="qr-code")
             yield Static(Text(TOO_SMALL), id="qr-small")
             yield Static(Text(self._link.url or ""), id="qr-link")
             yield Static(Text(self._link.note or ""), id="qr-note")
             yield Static(Text(NOT_SERVING), id="qr-serving")
-            yield Static(Text("Esc: close"), id="qr-keys")
 
     def on_mount(self) -> None:
         self._lay_out(self.app.size)
@@ -115,9 +118,12 @@ class QrScreen(ModalScreen[None]):
             self._lay_out(self.app.size)
 
     def _lay_out(self, size: Size) -> None:
-        """Show what there is to show, and the code only when all of it fits."""
+        """Show what there is to say, and the code when it all fits: with air around each
+        line, else packed (a 24-row terminal holds a 33-module code only that way)."""
         has_link = self._code is not None
-        fits = has_link and self._fits(size)
+        roomy, tight = self._rows(size.width)
+        fits = has_link and tight <= size.height
+        self.query_one("#qr").set_class(fits and roomy > size.height, "tight")
         for widget, on in (
             ("#qr-code", fits),
             ("#qr-small", has_link and not fits),
@@ -127,17 +133,20 @@ class QrScreen(ModalScreen[None]):
         ):
             self.query_one(widget, Static).display = on
 
-    def _fits(self, size: Size) -> bool:
-        code = self._code
-        if code is None:
-            return False
-        lines = code.plain.split("\n")
-        room = min(size.width, _WIDTH) - _FRAME
-        if room < len(lines[0]):
-            return False
+    def _rows(self, width: int) -> tuple[int, int]:
+        """The rows the dialog takes with the code in it: padded, and packed. A code wider
+        than the window fits in no number of rows."""
+        if self._code is None:
+            return 0, 0
+        code = self._code.plain.split("\n")
+        room = min(width, _WIDTH) - _FRAME
+        if room < len(code[0]):
+            return sys.maxsize, sys.maxsize
         texts = [self._link.url or "", self._link.note or ""]
         if self._unserved:
             texts.append(NOT_SERVING)
-        below = sum(1 + len(textwrap.wrap(text, room)) for text in texts if text)
-        # border and padding (4), the title, the code under its margin, the keys under theirs
-        return 4 + 1 + 1 + len(lines) + below + 2 <= size.height
+        lines = [len(code)] + [
+            len(textwrap.wrap(text, room, break_on_hyphens=False)) for text in texts if text
+        ]
+        # the border, then each part: under a blank row and over the bottom padding, or packed
+        return 2 + 1 + sum(1 + n for n in lines), 2 + sum(lines)

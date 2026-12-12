@@ -60,6 +60,7 @@ src/cardak/
   ui/summaries.py                                      # #47–#49: `s`, the summary providers
   ui/pm.py                                             # #68: `p` / `P`, the PM view
   ui/footer.py                                         # #179: the footer every screen shows, wrapped into rows
+  ui/qr.py                                             # #189: `m`, the phone page's QR code and link
   ui/context_plot.py                                   # #86: one project's sessions over a day
   web/{view, server, key, lan}.py, page.html          # M7: the read-only page for phones
   web/icon.svg, icon-180.png                          # #106: its favicon and home-screen icon (copies)
@@ -666,6 +667,19 @@ input, #70), `collectors/github.py` (every `gh` call, #68).
   reload), so the page takes a `#k=` key on `hashchange` and starts polling again; a 401 answering
   a key it has since replaced (`sentWith`) is ignored (#113). Text goes in through `textContent` only; the page's CSP allows
   just its own inline script and style by hash, so no `style=` attributes or inline handlers.
+- **`m` in the deck (#189)** opens `ui/qr.QrScreen` with the page's QR code (segno's matrix as
+  half blocks, black on white with a 2-module quiet zone, so it scans on any scheme) and link.
+  `ui/qr.py` imports nothing from `cardak.web`: `cli._deck_link` builds its `Link` (the URL or the
+  reason there is none, and a probe) from the config and the key on every press, so a new key or a
+  changed `[web]` shows without restarting the deck. The dialog only reads; `cardak web setup`
+  stays the one place that turns the web view on. The probe (`GET /` on this computer, 1 s, on a
+  worker, shared with `cardak web status`) only adds a line when nothing answers. The title and
+  "Esc: close" sit on the border, so a 33-module code (37 × 19 cells, the usual IPv4 link) fits
+  a 24-row terminal with the "nothing is serving" lines: the dialog has a blank row above each
+  part while that fits, is packed (`#qr.tight`) while only that fits, and shows the link without
+  the code otherwise. Checked 2026-12-12 in a separate WezTerm 20240203 at 100×34 and 100×24:
+  OpenCV's detector read the link from a capture of each window. (Textual's SVG export draws
+  hairline seams between cells, which that detector doesn't read through; WezTerm draws none.)
 - `cardak web setup` and `off` call `systemctl --user` on the real service: XDG scratch dirs don't
   isolate it. Live checks write `[web]` and the key by hand instead.
 - Verified 2026-10-27 against a scratch daemon and a headless `wezterm-mux-server`, in headless
@@ -1028,3 +1042,7 @@ input, #70), `collectors/github.py` (every `gh` call, #68).
   over the row width, each step one pass over the screen's dozen or so keys).
 - **#185 (machine section)** adds `ui/machine_pane`. Accepted: two more dead-code candidates
   (`SidePane.on_resize`, which Textual calls, and `MachinePane.set_room` through it).
+- **#189 (QR dialog)** adds `ui/qr` and `cli._deck_link`. Accepted: the nested-loop report on
+  `qr_text` (rows × columns of one code, 37 × 19 cells), `config.load` at fan-in 18 (`m` reads
+  the config again on each press, by design), and the dead-code candidates Textual calls
+  (`QrScreen`'s `compose`, `on_mount`, `on_resize`, `action_close`, and `DeckApp.action_mobile`).

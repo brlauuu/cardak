@@ -48,6 +48,7 @@ from cardak.ui.footer import WrappingFooter
 from cardak.ui.history import HistoryScreen
 from cardak.ui.machine_pane import MachinePane, SidePane
 from cardak.ui.pm import NOT_LISTED, NOT_READ, PmScreen, PmView, open_new_issue
+from cardak.ui.qr import Link, QrScreen
 from cardak.ui.recap import RecapScreen
 from cardak.ui.summaries import SummariesScreen, SummaryControl
 from cardak.ui.theme_picker import Backgrounds, ThemeChoice, ThemePickerScreen, ThemePreviewer
@@ -360,6 +361,7 @@ class DeckApp(App[None]):
         Binding("r", "recap", "Recap"),
         Binding("x", "cleanup", "Cleanup"),
         Binding("s", "summaries", "Summaries"),
+        Binding("m", "mobile", "Mobile"),
         Binding("p", "pm_project", "PM"),
         Binding("n", "new_issue", "New issue"),
         Binding("P", "pm_all", "All projects", show=False),
@@ -404,6 +406,7 @@ class DeckApp(App[None]):
         backgrounds: Backgrounds | None = None,
         browse: Callable[[str], object] = webbrowser.open,
         open_file: Callable[[Path], str | None] | None = None,
+        web_link: Callable[[], Link] | None = None,
     ) -> None:
         super().__init__()
         self.title = f"cardak {version()}"  # the top bar, and every screen's header (#121)
@@ -424,6 +427,7 @@ class DeckApp(App[None]):
         self.pm = pm  # the PM view's board, and what reads GitHub for it (#68)
         self.browse = browse  # a GitHub page in the browser: the PM view's cards, `n` (#166)
         self.open_file = open_file  # a text file in the desktop's app: the theme dialog (#182)
+        self.web_link = web_link  # the phone page's link, read anew for each `m` (#189)
         self.resource_log = log  # its own cardak.db connection: events, crash banner, history
         self._crash: ResourceEvent | None = None
         self._cap_noticed = False  # the summary-limit notice shows once per run
@@ -942,6 +946,10 @@ class DeckApp(App[None]):
             self.notify("summaries aren't available in this deck", severity="warning")
             return
         self.push_screen(SummariesScreen(self.summaries, self.providers))
+
+    def action_mobile(self) -> None:
+        if self.web_link is not None:
+            self.push_screen(QrScreen(self.web_link()))
 
     def action_pm_project(self) -> None:
         node = self._cursor_node()

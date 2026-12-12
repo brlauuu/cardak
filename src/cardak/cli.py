@@ -1065,8 +1065,9 @@ def _deck(config_arg: str | None) -> int:
     except StoreError:
         log = None
     counted = spend.background(lambda message: log_problem(os.environ, message))
+    path = config_path(config_arg)
     source = LiveSource(
-        config_path(config_arg),
+        path,
         spend=counted[0] if counted else lambda: None,
         limits_file=limits_path(),
         on_config=_theme_writer(_lua_dir, config_dir(), store, backgrounds),
@@ -1095,6 +1096,7 @@ def _deck(config_arg: str | None) -> int:
         pm=pm,
         backgrounds=Tools(backgrounds, lambda: source.config, store.get, cache(monospace_font)),
         open_file=open_file,
+        web_link=lambda: _deck_link(path),
     ).run()
     if counted is not None:
         counted[1].set()

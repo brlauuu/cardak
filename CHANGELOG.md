@@ -9,6 +9,12 @@ for fixes, dependencies and internal work. See "Versioning and releases" in
 
 ## Unreleased
 
+### Added
+
+- `m` in the deck shows the phone page's QR code and link, to scan from the phone. With the web
+  view off, no key or no network it says what to run instead, and it tells you when nothing is
+  serving the page (#189).
+
 ## 0.23.0 — 2026-11-22
 
 ### Added
