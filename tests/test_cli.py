@@ -1020,6 +1020,157 @@ def test_web_status_serving(web_setup, capsys) -> None:
     assert f":{port}/#k={web_key()}" in out
 
 
+def _enable_web(cfg: Path, extra: str = "") -> str:
+    """Turn the web view on in the scratch config, with a key; the key."""
+    from cardak.core.config import web_key_path
+    from cardak.web.key import ensure_key
+
+    cfg.write_text(f"[web]\nenabled = true\n{extra}")
+    return ensure_key(web_key_path())[0]
+
+
+def test_deck_link_config_error(web_setup) -> None:
+    from cardak.cli import _deck_link
+
+    cfg, _ = web_setup
+    cfg.write_text("[web\n")
+    link = _deck_link(cfg)
+    assert link.url is None and link.note and link.note.startswith("projects.toml line 1")
+
+
+def test_deck_link_web_off(web_setup) -> None:
+    from cardak.cli import _deck_link
+
+    cfg, _ = web_setup
+    link = _deck_link(cfg)
+    assert link.url is None
+    assert link.note == "The web view is off. Run `cardak web setup` to turn it on."
+    assert link.serving is None
+
+
+def test_deck_link_no_key(web_setup) -> None:
+    from cardak.cli import _deck_link
+
+    cfg, _ = web_setup
+    cfg.write_text("[web]\nenabled = true\n")
+    link = _deck_link(cfg)
+    assert link.url is None and link.note == "No key yet. Run `cardak web setup`."
+
+
+def test_deck_link_open_key_is_refused(web_setup) -> None:
+    from cardak.cli import _deck_link
+    from cardak.core.config import web_key_path
+
+    cfg, _ = web_setup
+    _enable_web(cfg)
+    web_key_path().chmod(0o644)
+    link = _deck_link(cfg)
+    assert link.url is None and link.note
+    assert link.note.startswith("No usable key: ") and "chmod 600" in link.note
+    assert link.note.endswith("Run `cardak web setup`.")
+
+
+def test_deck_link_no_lan_address(web_setup, monkeypatch) -> None:
+    from cardak.cli import _deck_link
+    from cardak.web import lan
+
+    cfg, _ = web_setup
+    _enable_web(cfg)
+    monkeypatch.setattr(lan, "lan_address", lambda: None)
+    link = _deck_link(cfg)
+    assert link.url is None
+    assert link.note == "No network address found; connect to your Wi-Fi and press `m` again."
+
+
+def test_deck_link_has_the_lan_address(web_setup) -> None:
+    from cardak.cli import _deck_link
+
+    cfg, _ = web_setup
+    key = _enable_web(cfg)
+    link = _deck_link(cfg)
+    assert link.url == f"http://192.168.1.20:8765/#k={key}"
+    assert link.note is None and link.serving is not None
+
+
+def test_deck_link_loopback_host(web_setup) -> None:
+    from cardak.cli import _deck_link
+
+    cfg, _ = web_setup
+    key = _enable_web(cfg, 'host = "127.0.0.1"\n')
+    link = _deck_link(cfg)
+    assert link.url == f"http://127.0.0.1:8765/#k={key}"
+    assert link.note == "[web] host is 127.0.0.1: only this computer can open it."
+
+
+def test_deck_link_ipv6_host_in_brackets(web_setup) -> None:
+    from cardak.cli import _deck_link
+
+    cfg, _ = web_setup
+    key = _enable_web(cfg, 'host = "fd12::1"\n')
+    link = _deck_link(cfg)
+    assert link.url == f"http://[fd12::1]:8765/#k={key}" and link.note is None
+
+
+def test_deck_link_reads_the_key_again(web_setup) -> None:
+    from cardak.cli import _deck_link
+    from cardak.core.config import web_key_path
+    from cardak.web.key import ensure_key
+
+    cfg, _ = web_setup
+    old = _enable_web(cfg)
+    assert _deck_link(cfg).url == f"http://192.168.1.20:8765/#k={old}"
+    new, _ = ensure_key(web_key_path(), new=True)
+    assert new != old
+    assert _deck_link(cfg).url == f"http://192.168.1.20:8765/#k={new}"
+
+
+def test_deck_link_serving_probes_the_port(web_setup) -> None:
+    import socket
+
+    from cardak.cli import _deck_link
+    from cardak.web.server import Latest, make_server, start
+
+    cfg, _ = web_setup
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    key = _enable_web(cfg, f"port = {port}\n")
+    link = _deck_link(cfg)
+    assert link.serving is not None
+    server = make_server("127.0.0.1", port, key, Latest(), lambda sid: None)
+    start(server, poll_interval=0.02)
+    try:
+        assert link.serving() is True
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert link.serving() is False
+
+
+def test_web_setup_still_says_a_loopback_host_is_local(web_setup, capsys) -> None:
+    cfg, _ = web_setup
+    cfg.write_text('[web]\nhost = "127.0.0.1"\n')
+    assert main(["web", "setup", "--yes"]) == 0
+    assert "[web] host is 127.0.0.1: only this computer can open it." in capsys.readouterr().out
+
+
+def test_deck_link_imports_no_segno(tmp_path: Path) -> None:
+    config = tmp_path / "p.toml"
+    config.write_text("[web]\nenabled = true\n")
+    script = (
+        "import sys\n"
+        "from pathlib import Path\n"
+        "from cardak.cli import _deck_link\n"
+        f"_deck_link(Path({str(config)!r}))\n"
+        "assert 'segno' not in sys.modules\n"
+    )
+    env = os.environ | {"XDG_CONFIG_HOME": str(tmp_path), "XDG_STATE_HOME": str(tmp_path)}
+    result = subprocess.run(
+        [sys.executable, "-c", script], env=env, capture_output=True, text=True, check=False
+    )
+    assert result.returncode == 0, result.stderr
+
+
 def _block_pm_step(
     monkeypatch: pytest.MonkeyPatch, release_after: float | None
 ) -> tuple[list[bool], list[object], Callable[[], None]]:
