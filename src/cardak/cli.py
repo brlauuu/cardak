@@ -35,6 +35,7 @@ if TYPE_CHECKING:
     from cardak.core.store import Store
     from cardak.core.summary import ProviderTools, Summarizer
     from cardak.core.themes import Scheme, SchemeStore
+    from cardak.ui.qr import Link
 
 
 STATUSLINE_SETUP = ("install", "uninstall", "status", "-h", "--help")
@@ -799,8 +800,8 @@ def _web_link(web: WebSettings, key: str) -> None:
     segno.make(url, error="l").terminal(compact=True)
     if web.host in ("0.0.0.0", "::", "") and lan.lan_address() is None:
         print("No network address found; connect to your Wi-Fi and run `cardak web setup` again.")
-    elif web.host.startswith("127.") or web.host == "::1":
-        print(f"[web] host is {web.host}: only this computer can open it.")
+    elif note := _host_note(web):
+        print(note)
     print(
         "\nOpen it or scan the code on each device, then bookmark it or add it to the home screen "
         "from that page.\n"
@@ -847,20 +848,56 @@ def _web_off(path: Path, web: WebSettings, yes: bool) -> int:
     return 0
 
 
-def _web_status(web: WebSettings) -> int:
+def _host_note(web: WebSettings) -> str | None:
+    """What to say next to the link of a web view only this computer reaches."""
+    if web.host.startswith("127.") or web.host == "::1":
+        return f"[web] host is {web.host}: only this computer can open it."
+    return None
+
+
+def _web_serving(web: WebSettings) -> bool:
+    """Whether the page answers on this computer: `cardak web status`, the deck's `m`."""
     import urllib.request
 
+    host = "127.0.0.1" if web.host in ("0.0.0.0", "::", "", "127.0.0.1") else web.host
+    try:
+        with urllib.request.urlopen(f"http://{_url_host(host)}:{web.port}/", timeout=1) as r:
+            return r.status == 200
+    except OSError:
+        return False
+
+
+def _deck_link(path: Path) -> Link:
+    """What the deck's `m` shows (#189): read again on each press, so a new key or a change
+    of [web] made while the deck runs is the one shown."""
+    from cardak.core.config import web_key_path
+    from cardak.ui.qr import Link
+    from cardak.web import lan
+    from cardak.web.key import WebKeyError, read_key
+
+    try:
+        web = load(path).web
+    except ConfigError as e:
+        return Link(None, str(e))
+    if not web.enabled:
+        return Link(None, "The web view is off. Run `cardak web setup` to turn it on.")
+    if not web_key_path().exists():
+        return Link(None, "No key yet. Run `cardak web setup`.")
+    try:
+        key = read_key(web_key_path())
+    except (WebKeyError, OSError) as e:
+        return Link(None, f"No usable key: {e}")  # the error says what fixes it
+    if web.host in ("0.0.0.0", "::", "") and lan.lan_address() is None:
+        return Link(None, "No network address found; connect to your Wi-Fi and press `m` again.")
+    return Link(_web_url(web, key), _host_note(web), lambda: _web_serving(web))
+
+
+def _web_status(web: WebSettings) -> int:
     from cardak.core.config import web_key_path
     from cardak.web.key import WebKeyError, read_key
 
     print(f"Web view: {'on' if web.enabled else 'off'} ({web.host}:{web.port})")
-    host = "127.0.0.1" if web.host in ("0.0.0.0", "::", "", "127.0.0.1") else web.host
-    try:
-        with urllib.request.urlopen(f"http://{_url_host(host)}:{web.port}/", timeout=1) as r:
-            serving = r.status == 200
-    except OSError:
-        serving = False
-    print("serving" if serving else "not serving")
+    print("serving" if _web_serving(web) else "not serving")
     if not web_key_path().exists():
         print("No key yet: run `cardak web setup`.")
         return 0
@@ -1028,8 +1065,9 @@ def _deck(config_arg: str | None) -> int:
     except StoreError:
         log = None
     counted = spend.background(lambda message: log_problem(os.environ, message))
+    path = config_path(config_arg)
     source = LiveSource(
-        config_path(config_arg),
+        path,
         spend=counted[0] if counted else lambda: None,
         limits_file=limits_path(),
         on_config=_theme_writer(_lua_dir, config_dir(), store, backgrounds),
@@ -1058,6 +1096,7 @@ def _deck(config_arg: str | None) -> int:
         pm=pm,
         backgrounds=Tools(backgrounds, lambda: source.config, store.get, cache(monospace_font)),
         open_file=open_file,
+        web_link=lambda: _deck_link(path),
     ).run()
     if counted is not None:
         counted[1].set()
