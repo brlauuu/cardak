@@ -358,6 +358,17 @@ With the service running, cardak keeps 30 days of each project's usage:
   The details come from the system journal, which you can read if you're in the `adm` or
   `systemd-journal` group. Any other way a window closes is one quiet line in the event log.
 
+## Phone view
+
+```sh
+cardak web setup
+```
+
+turns on a read-only page for phones on your home network, served by the background service
+(`cardak resources install`), and prints its link and QR code. In the deck, `m` shows that code
+and link again whenever you want to open the page on a phone: scan it, then bookmark the page or
+add it to the home screen. If the web view is off or has no key yet, `m` says what to run.
+
 ## Checkpoint and recap
 
 ```sh
