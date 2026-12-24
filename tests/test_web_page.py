@@ -108,7 +108,8 @@ def test_every_ram_figure_carries_its_share() -> None:
     assert calls == [
         "function gb(bytes) {",
         "function ram(bytes, total) { return gb(bytes) + share(bytes, total); }",
-        'let text = "RAM " + (m.mem_used / 2 ** 30).toFixed(1) + " / " + gb(m.mem_total) +',
+        'const of = (m.mem_used / 2 ** 30).toFixed(1) + " / " + gb(m.mem_total) + '
+        '(m.swap_full ? " · swap full" : "");',
     ]
     assert "share(m.mem_used, m.mem_total)" in PAGE
 
@@ -129,8 +130,8 @@ def test_page_names_the_daemons_version() -> None:
 
 
 def test_page_shows_spend() -> None:
-    assert '<span id="spend"></span>' in PAGE
-    assert '" this month"' in PAGE  # as the deck's top bar says it (#121)
+    assert '<div id="spend"></div>' in PAGE
+    assert '"This month"' in PAGE and '" this month"' in PAGE  # the tile, and each project's
     assert "g.spend_usd" in PAGE
 
 
@@ -188,7 +189,7 @@ def test_log_position_matches_the_deck() -> None:
 
 
 def test_page_has_limits_row() -> None:
-    assert '<span id="limits"></span>' in PAGE
+    assert '<div id="limits"></div>' in PAGE
     assert "renderLimits(snap.plan_limits, snap.now)" in PAGE
     for level in ("lim-low", "lim-critical", "lim-unknown"):
         assert f".{level}" in PAGE
@@ -306,3 +307,43 @@ def test_a_band_error_says_when_it_retries() -> None:
     out = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
     assert json.loads(out.stdout) == ["offline · retry in 4m", "offline · retrying", "offline"]
     assert 'el("p", "small pm-error", pmError(b))' in PAGE
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
+def test_spark_bars() -> None:
+    # the deck's RAM graph, one bar per character (#188)
+    script = _js_function("sparkBars") + 'console.log(JSON.stringify(sparkBars("▁▄█ x")));'
+    out = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
+    assert json.loads(out.stdout) == [0.125, 0.5, 1, 0, 0]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
+def test_limit_tiles() -> None:
+    # the tiles say what the deck's label says: they are cut from the same pieces (#188)
+    from datetime import datetime
+
+    now = datetime(2026, 10, 30, 12, 0).timestamp()
+    five = datetime(2026, 10, 30, 16, 40).timestamp()
+    limits = {
+        "five_hour": {"used": 27, "resets_at": five, "level": "low"},
+        "seven_day": {"used": None, "resets_at": None, "level": "unknown"},
+        "age_s": 1500.0,
+    }
+    consts = re.search(r"^const LIMIT_BAR = .*$", PAGE, re.MULTILINE)
+    assert consts is not None
+    names = ("limitBar", "limitUntil", "limitReset", "limitParts", "limitTiles")
+    script = consts.group(0) + "\n" + "".join(_js_function(f) for f in names)
+    script += f"console.log(JSON.stringify(limitTiles({json.dumps(limits)}, {now})));"
+    out = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
+    assert json.loads(out.stdout) == {
+        "tiles": [
+            {"name": "5h", "value": "27%", "cls": "lim-low", "used": 27, "sub": "4h40m (16:40)"},
+            {"name": "week", "value": "—", "cls": "lim-unknown", "used": None, "sub": ""},
+        ],
+        "note": "read 25 min ago",
+    }
+
+
+def test_page_has_tabs_and_gauges() -> None:
+    for part in ('id="now"', 'id="pm"', 'id="trends"', 'id="gauges"', 'id="tabs"'):
+        assert part in PAGE, part

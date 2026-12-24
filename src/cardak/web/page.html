@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#12141a">
+<meta name="theme-color" content="#0b1826">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="cardak">
 <meta name="referrer" content="no-referrer">
@@ -12,91 +13,149 @@
 <link rel="apple-touch-icon" href="/icon-180.png">
 <title>cardak</title>
 <style>
+/* the brand's Danube night as the ground, linen for text (#188) */
 :root {
-  --bg: #12141a; --card: #1c1f27; --line: #2a2d36; --text: #d8dbe2; --muted: #8a8f9c;
-  --waiting: #f0a040; --working: #5fc070; --idle: #8a8f9c; --over: #e06c75; --link: #6aa8ff;
+  --bg: #0b1826; --card: #132539; --raised: #1b3150; --line: #26405e; --text: #f1eadd; --muted: #8d9db1;
+  --waiting: #f2a65a; --working: #5cc98a; --idle: #7f8ea3; --over: #ef6b6b; --link: #7db4ff;
+  --top: 52px; --tabs: 56px;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text); }
 body {
   font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
-  padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
-           max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
-  -webkit-text-size-adjust: 100%;
+  padding-bottom: calc(var(--tabs) + env(safe-area-inset-bottom) + 12px);
+  -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
 }
-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 10px; }
-header h1 { font-size: 17px; margin: 0; letter-spacing: .02em; }
-#machine, #spend { color: var(--muted); font-size: 13px; }
-#machine.warning { color: var(--waiting); }
-#machine.critical { color: var(--over); }
-#limits { width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap;
-  overflow: hidden; text-overflow: ellipsis; }
-#limits .lim-sep { white-space: pre; }
-#limits progress { appearance: none; -webkit-appearance: none; width: 64px; height: 8px; border: 0;
-  border-radius: 4px; vertical-align: middle; background: var(--card); color: var(--muted); }
-#limits progress::-webkit-progress-bar { background: var(--card); border-radius: 4px; }
-#limits progress::-webkit-progress-value { background: var(--muted); border-radius: 4px; }
-#limits progress::-moz-progress-bar { background: var(--muted); border-radius: 4px; }
-#limits progress.lim-low::-webkit-progress-value { background: var(--waiting); }
-#limits progress.lim-low::-moz-progress-bar { background: var(--waiting); }
-#limits progress.lim-critical::-webkit-progress-value { background: var(--over); }
-#limits progress.lim-critical::-moz-progress-bar { background: var(--over); }
-#limits .lim-low { color: var(--waiting); }
-#limits .lim-critical { color: var(--over); font-weight: 600; }
-#limits .lim-unknown, #limits .lim-age { color: var(--muted); }
-@media (max-width: 480px) {
-  #limits progress { width: 36px; }
-}
-#fresh { width: 100%; color: var(--muted); font-size: 12px; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+#top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 10px;
+  height: calc(var(--top) + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+  background: var(--bg); border-bottom: 1px solid var(--line); }
+#mark { width: 28px; height: 28px; border-radius: 7px; flex: none; }
+#top h1 { font-size: 17px; margin: 0; letter-spacing: .01em; white-space: nowrap; }
+#fresh { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; min-width: 0; }
+#fresh::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--working); margin-right: 6px; }
+#fresh:empty::before { display: none; }
 #fresh.stale, #fresh.down { color: var(--waiting); }
+#fresh.stale::before, #fresh.down::before { background: var(--waiting); }
+#tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex;
+  background: var(--card); border-top: 1px solid var(--line);
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+#tabs button { flex: 1; height: var(--tabs); color: var(--muted); font-size: 13px; font-weight: 600;
+  border-top: 2px solid transparent; }
+#tabs button.on { color: var(--text); border-top-color: var(--waiting); }
+.badge { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px;
+  background: var(--waiting); color: #1a1206; font-size: 11px; line-height: 18px; text-align: center; }
+.badge:empty { display: none; }
+#wrap { max-width: 1400px; margin: 0 auto;
+  padding: 12px max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); }
+#gauges { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+#machine, #limits { display: contents; }
+.tile { background: var(--card); border-radius: 14px; padding: 10px 12px 11px; min-width: 0;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; align-content: start;
+  gap: 2px 8px; }
+.t-label { grid-column: 1 / -1; font-size: 11px; letter-spacing: .07em; text-transform: uppercase;
+  color: var(--muted); font-weight: 600; }
+.t-value { font-size: 24px; line-height: 1.15; font-weight: 650; font-variant-numeric: tabular-nums; }
+.tile progress { grid-column: 1 / -1; margin-top: 5px; }
+.t-sub { grid-column: 1 / -1; font-size: 12px; color: var(--muted); min-height: 17px;
+  font-variant-numeric: tabular-nums; }
+.tile.lim-low .t-value { color: var(--waiting); }
+.tile.lim-critical .t-value { color: var(--over); }
+.tile.lim-unknown .t-value { color: var(--muted); }
+#spend { grid-column: 1 / -1; }
+#spend:empty { display: none; }
+#spend.tile { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; padding: 9px 12px; }
+#spend .t-label { grid-column: 1; }
+#spend .t-value { font-size: 17px; }
+#spend .t-sub { display: none; }
+progress { appearance: none; -webkit-appearance: none; display: block; width: 100%; height: 5px; border: 0;
+  border-radius: 3px; background: var(--line); color: var(--link); }
+progress::-webkit-progress-bar { background: var(--line); border-radius: 3px; }
+progress::-webkit-progress-value { background: var(--link); border-radius: 3px; }
+progress::-moz-progress-bar { background: var(--link); border-radius: 3px; }
+.lim-low progress::-webkit-progress-value { background: var(--waiting); }
+.lim-low progress::-moz-progress-bar { background: var(--waiting); }
+.lim-critical progress::-webkit-progress-value { background: var(--over); }
+.lim-critical progress::-moz-progress-bar { background: var(--over); }
+#limnote { color: var(--muted); font-size: 12px; margin: 6px 2px 0; }
+#limnote:empty { display: none; }
 #notice { display: none; background: var(--card); border-left: 4px solid var(--waiting);
-  border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+  border-radius: 12px; padding: 12px 14px; margin-top: 10px; overflow-wrap: anywhere; }
 #notice.show { display: block; }
-#warnings { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+#warnings { color: var(--muted); font-size: 12px; margin: 8px 2px 0; overflow-wrap: anywhere; }
+#warnings:empty { display: none; }
 main.dim { opacity: .5; }
+body.paged #gauges, body.paged #limnote, body.paged main { display: none; }
 h2 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
-  margin: 14px 0 6px; font-weight: 600; }
-.card { background: var(--card); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+  margin: 20px 2px 8px; font-weight: 600; }
+.card { background: var(--card); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; min-width: 0; }
 .wait { border-left: 4px solid var(--waiting); cursor: pointer; }
+.wait:active, .proj-head:active, .pane.agent:active { opacity: .7; }
 .row { display: flex; align-items: baseline; gap: 8px; }
 .grow { flex: 1; min-width: 0; }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name { font-size: 16px; font-weight: 650; }
 .muted { color: var(--muted); font-size: 13px; }
 .small { font-size: 12px; }
-.tag { font-size: 11px; padding: 1px 7px; border-radius: 7px; color: var(--waiting);
-  background: rgba(240, 160, 64, .18); white-space: nowrap; }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tag { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 8px; color: var(--waiting);
+  background: rgba(242, 166, 90, .16); white-space: nowrap; align-self: center; }
+.say { margin-top: 6px; font-size: 14px; overflow-wrap: anywhere; }
 .line { margin-top: 3px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
-.swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none;
-  background: var(--line); align-self: center; }
-.proj-head { cursor: pointer; }
-.dots { display: inline-flex; gap: 3px; align-self: center; }
-.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; background: var(--idle); }
+.clear { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+.proj { border-left: 4px solid var(--line); }
+.proj-head { cursor: pointer; min-height: 26px; }
+.facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 9px; }
+.fact { font-size: 12px; padding: 2px 8px; border-radius: 8px; background: var(--raised); color: #c5d0de;
+  font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dots { display: inline-flex; gap: 4px; align-self: center; }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; background: var(--idle); }
 .dot.waiting { background: var(--waiting); }
 .dot.working { background: var(--working); }
-.dot.shell { background: transparent; border: 1px solid var(--line); }
-.spark { font-family: ui-monospace, monospace; color: var(--link); font-size: 12px; letter-spacing: -1px; }
+.dot.shell { background: transparent; border: 1px solid var(--muted); }
+.spark { display: inline-flex; align-items: flex-end; gap: 1px; height: 18px; flex: none; }
+.spark i { width: 4px; min-height: 1px; background: var(--link); border-radius: 1px 1px 0 0; }
+.spark i.none { background: var(--line); }
+.proj-head .spark { height: 14px; align-self: center; }
+.tile .spark { height: 22px; margin-bottom: 3px; }
 .over { color: var(--over); }
-.panes { margin-top: 8px; border-top: 1px solid var(--line); }
-.pane { padding: 7px 0 6px; border-bottom: 1px solid var(--line); }
-.pane:last-child { border-bottom: none; }
+.panes { margin-top: 10px; border-top: 1px solid var(--line); }
+.pane { padding: 9px 0 8px; border-bottom: 1px solid var(--line); }
+.pane:last-child { border-bottom: none; padding-bottom: 0; }
 .pane.agent { cursor: pointer; }
-.chev { color: var(--muted); font-size: 12px; }
+.chev { color: var(--muted); font-size: 12px; width: 10px; }
 .empty { color: var(--muted); padding: 8px 2px; }
-#sheet { display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, .55); z-index: 10; }
+/* a session's detail: a sheet over the list */
+#sheet { display: none; position: fixed; inset: 0; background: rgba(3, 9, 16, .62); z-index: 30; }
 #sheet.show { display: flex; align-items: flex-end; justify-content: center; }
-#sheet .panel { background: var(--card); width: 100%; max-width: 640px; max-height: 85vh; overflow: auto;
-  border-radius: 16px 16px 0 0; padding: 14px 16px max(20px, env(safe-area-inset-bottom)); }
-#sheet h3 { margin: 0 0 4px; font-size: 16px; }
+#sheet .panel { background: var(--card); width: 100%; max-width: 640px; max-height: 88vh; overflow: auto;
+  border-radius: 20px 20px 0 0; padding: 8px 18px max(22px, env(safe-area-inset-bottom)); }
+#sheet .panel::before { content: ""; display: block; width: 36px; height: 4px; border-radius: 2px;
+  background: var(--line); margin: 0 auto 10px; }
+#sheet h3 { margin: 0 0 4px; font-size: 18px; overflow-wrap: anywhere; }
 #sheet h4 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
-  margin: 14px 0 4px; }
-#sheet p { margin: 2px 0; overflow-wrap: anywhere; }
-#pm, #trends, #figure { background: none; border: 1px solid var(--line); color: var(--text);
-  border-radius: 8px; padding: 2px 10px; font: inherit; font-size: 13px; }
-#pm { margin-left: auto; }
-#figure { margin: 6px 0 4px; padding: 4px 8px; }
+  margin: 16px 0 4px; }
+#sheet p { margin: 3px 0; overflow-wrap: anywhere; }
+#close { float: right; border: 1px solid var(--line); border-radius: 10px; min-height: 36px;
+  padding: 4px 14px; font-size: 13px; margin-left: 10px; }
+/* Board and Trends: pages in place of the list */
+#sheet.page.show { display: block; position: static; background: none; }
+#sheet.page .panel { background: none; max-width: none; max-height: none; overflow: visible; padding: 0;
+  border-radius: 0; }
+#sheet.page .panel::before, #sheet.page #close { display: none; }
+#sheet.page h3 { font-size: 20px; margin: 6px 2px 8px; }
+#sheet.page .trend { background: var(--card); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px;
+  border: 0; min-width: 0; }
+#sheet.page .trend h3 { font-size: 16px; margin: 0 0 2px; }
+#figure { background: var(--card); border: 1px solid var(--line); color: var(--text); border-radius: 10px;
+  min-height: 40px; padding: 6px 10px; font: inherit; font-size: 14px; margin: 0 0 8px; }
+.range { margin: 0 2px 8px; }
 .trend { padding: 8px 0 6px; border-bottom: 1px solid var(--line); }
 .trend:last-child { border-bottom: none; }
-.bars { display: flex; align-items: flex-end; gap: 2px; height: 36px; margin: 4px 0 2px; }
+.bars { display: flex; align-items: flex-end; gap: 2px; height: 44px; margin: 8px 0 4px; }
 .bar { flex: 1; min-width: 0; height: 2px; background: var(--link); border-radius: 2px 2px 0 0; }
 .bar.none { background: var(--line); }
 .trend.all .bar { background: var(--working); }
@@ -104,14 +163,14 @@ h2 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: v
 .bar.sel { outline: 1px solid var(--text); }
 .cplot { width: 100%; height: auto; display: block; margin: 6px 0 2px; }
 .cplot .grid { stroke: var(--line); stroke-width: .6; stroke-dasharray: 2 2; }
-.cplot .pick { fill: rgba(106, 168, 255, .14); }
+.cplot .pick { fill: rgba(125, 180, 255, .14); }
 .cplot text { fill: var(--muted); font-size: 7px; }
 .cplot polyline { fill: none; stroke-width: 1.1; stroke-linejoin: round; }
 .s0 { stroke: #56b6c2; } .s1 { stroke: #c678dd; } .s2 { stroke: #e5c07b; } .s3 { stroke: #98c379; }
 .s4 { stroke: #61afef; } .s5 { stroke: #e06c75; } .s6 { stroke: #7fdbe6; } .s7 { stroke: #e08cf0; }
-.pm-col { margin-top: 6px; }
-a.pm-card { display: block; color: inherit; text-decoration: none; padding: 6px 0 5px;
-  border-bottom: 1px solid var(--line); }
+.pm-col { margin-top: 8px; min-width: 0; }
+a.pm-card { display: block; color: inherit; text-decoration: none; padding: 8px 0 7px;
+  border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 a.pm-card:last-child { border-bottom: none; }
 .pm-card .num { color: var(--muted); }
 .chip { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 7px; margin-left: 4px;
@@ -119,28 +178,52 @@ a.pm-card:last-child { border-bottom: none; }
 .lc0 { background: #e06c75; } .lc1 { background: #98c379; } .lc2 { background: #e5c07b; }
 .lc3 { background: #61afef; } .lc4 { background: #c678dd; } .lc5 { background: #56b6c2; }
 .lc6 { background: #f0a040; } .lc7 { background: #b4b4c8; }
-.pm-done { margin: 3px 0; }
+.pm-done { margin: 4px 0; }
 .pm-done a { color: var(--link); margin-left: 4px; }
 .pm-error { color: var(--waiting); }
-#close { float: right; background: none; border: 1px solid var(--line); color: var(--text);
-  border-radius: 8px; padding: 4px 10px; font: inherit; font-size: 13px; }
-@media (min-width: 820px) {
-  main { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0 20px; align-items: start; }
+/* a tablet: tabs in the top bar, the gauges in one row, waits beside the projects */
+@media (min-width: 720px) {
+  body { padding-bottom: calc(env(safe-area-inset-bottom) + 20px); }
+  #tabs { position: static; margin-left: auto; background: var(--card); border: 0; border-radius: 11px;
+    padding: 3px; gap: 2px; }
+  #tabs button { flex: none; height: 36px; padding: 0 16px; border: 0; border-radius: 9px; }
+  #tabs button.on { background: var(--raised); }
+  #fresh { margin-left: 4px; }
+  #wrap { padding-top: 16px; }
+  #gauges { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
+  #spend { grid-column: auto; }
+  #spend.tile { align-items: end; padding: 10px 12px 11px; }
+  #spend .t-label { grid-column: 1 / -1; }
+  #spend .t-value { font-size: 24px; }
+  #spend .t-sub { display: block; }
+  main { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 0 24px; align-items: start; }
   #sheet.show { align-items: center; }
-  #sheet .panel { border-radius: 16px; }
+  #sheet .panel { border-radius: 20px; padding-top: 18px; }
+  #sheet .panel::before { display: none; }
+  .pm-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 20px; }
+}
+@media (min-width: 900px) {
+  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; align-items: start; }
+}
+@media (min-width: 1100px) {
+  #projects { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; align-items: start; }
 }
 </style>
 </head>
 <body>
-<header>
+<header id="top">
+  <img id="mark" src="/icon.svg" alt="">
   <h1 id="name">cardak</h1>
-  <span id="machine"></span>
-  <span id="spend"></span>
-  <span id="limits"></span>
-  <button id="pm" type="button">Projects</button>
-  <button id="trends" type="button">Trends</button>
+  <nav id="tabs">
+    <button id="now" type="button" class="on">Now<span id="count" class="badge"></span></button>
+    <button id="pm" type="button">Board</button>
+    <button id="trends" type="button">Trends</button>
+  </nav>
   <span id="fresh">connecting…</span>
 </header>
+<div id="wrap">
+<section id="gauges"><div id="machine"></div><div id="limits"></div><div id="spend"></div></section>
+<div id="limnote"></div>
 <div id="notice"></div>
 <div id="warnings"></div>
 <main id="main">
@@ -148,6 +231,7 @@ a.pm-card:last-child { border-bottom: none; }
   <section><h2>Projects</h2><div id="projects"></div></section>
 </main>
 <div id="sheet"><div class="panel"><button id="close" type="button">Close</button><div id="sheet-body"></div></div></div>
+</div>
 <script>
 "use strict";
 const POLL_MS = 3000;
@@ -223,6 +307,30 @@ function clock(ts) {
 function dot(agent) {
   return el("span", "dot " + (agent ? agent.status : "shell"));
 }
+// the deck's RAM graph ("▁▂▄█"), a bar's height per character
+function sparkBars(s) { return Array.from(s, (c) => ("▁▂▃▄▅▆▇█".indexOf(c) + 1) / 8); }
+function spark(s) {
+  if (!s) return null;
+  const box = el("span", "spark");
+  for (const h of sparkBars(s)) {
+    const bar = el("i", h ? null : "none");
+    if (h) bar.style.height = h * 100 + "%"; // CSSOM: CSP allows it
+    add(box, bar);
+  }
+  return box;
+}
+// a gauge: its label, a large figure, a bar filled to `used` percent, a line of detail
+function tile(label, value, sub, used, cls, graph) {
+  const t = el("div", "tile" + (cls ? " " + cls : ""));
+  add(t, el("span", "t-label", label), el("span", "t-value", value), graph || el("span"));
+  if (used !== null && used !== undefined) {
+    const bar = document.createElement("progress");
+    bar.max = 100;
+    bar.value = Math.min(used, 100);
+    add(t, bar);
+  }
+  return add(t, el("span", "t-sub ellipsis", sub || ""));
+}
 
 function readKey() {
   const m = location.hash.match(/^#k=([A-Za-z0-9_-]+)/);
@@ -241,12 +349,13 @@ function notice(text) {
 
 function renderMachine(m) {
   const box = $("machine");
-  box.className = m && m.level ? m.level : "";
-  if (!m) { box.textContent = ""; return; }
-  let text = "RAM " + (m.mem_used / 2 ** 30).toFixed(1) + " / " + gb(m.mem_total) +
-    share(m.mem_used, m.mem_total) + " · CPU " + pct(m.cpu_pct);
-  if (m.swap_full) text += " · swap full";
-  box.textContent = text;
+  clear(box);
+  if (!m) return;
+  const cls = m.level === "critical" ? "lim-critical" : m.level === "warning" ? "lim-low" : "";
+  const of = (m.mem_used / 2 ** 30).toFixed(1) + " / " + gb(m.mem_total) + (m.swap_full ? " · swap full" : "");
+  const part = share(m.mem_used, m.mem_total).replace(/[ ()]/g, "");  // "36%", rounded as everywhere
+  add(box, tile("RAM", part || "–", of, m.mem_total ? m.mem_used / m.mem_total * 100 : null, cls, spark(m.ram_spark)),
+    tile("CPU", pct(m.cpu_pct), "", m.cpu_pct, "", spark(m.cpu_spark)));
 }
 
 const LIMIT_BAR = 8, LIMIT_STALE_S = 900, WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -284,22 +393,40 @@ function limitParts(l, now) {
   if (l.age_s > LIMIT_STALE_S) parts.push([" · read " + Math.round(l.age_s / 60) + " min ago", "lim-age"]);
   return parts;
 }
+// the two windows as tiles, cut from the pieces of the deck's row (#188)
+function limitTiles(l, now) {
+  const tiles = [];
+  let note = "", t = null;
+  for (const [text, cls, used] of limitParts(l, now)) {
+    if (cls === "lim-age") note = text.replace(/^ · /, "");
+    else if (cls === "lim-sep") t = null;
+    else if (!t) tiles.push(t = { name: text.split(" ")[0], value: "—", cls: cls, used: null, sub: "" });
+    else if (used !== undefined) { t.used = used; t.cls = cls; }
+    else if (text.endsWith("%")) t.value = text.trim();
+    else t.sub = text.replace(/^ · /, "");
+  }
+  return { tiles: tiles, note: note };
+}
+const LIMIT_NAMES = { "5h": "5-hour limit", week: "Weekly limit" };
 function renderLimits(l, now) {
   const box = $("limits");
   clear(box);
+  $("limnote").textContent = "";
   if (!l) return;
-  for (const [text, cls, left] of limitParts(l, now)) {
-    const e = document.createElement(left === undefined ? "span" : "progress");
-    if (left === undefined) e.textContent = text; else { e.max = 100; e.value = left; }
-    if (cls.trim()) e.className = cls.trim();
-    box.appendChild(e);
-  }
+  const made = limitTiles(l, now);
+  for (const t of made.tiles) add(box, tile(LIMIT_NAMES[t.name], t.value, t.sub, t.used, t.cls));
+  $("limnote").textContent = made.note ? "plan limits " + made.note : "";
 }
 
 function renderSpend(snap) {
   const box = $("spend");
-  box.textContent = snap.month_spend === null || snap.month_spend === undefined ? "" :
-    usd(snap.month_spend) + (snap.spend_unpriced ? "+" : "") + " this month";
+  clear(box);
+  box.className = "";
+  if (snap.month_spend === null || snap.month_spend === undefined) return;
+  box.className = "tile";
+  add(box, el("span", "t-label", "This month"),
+    el("span", "t-value", usd(snap.month_spend) + (snap.spend_unpriced ? "+" : "")),
+    el("span", "t-sub", "at API prices"));
 }
 
 function renderFresh(snap) {
@@ -313,9 +440,9 @@ function waitCard(w, now) {
   const card = el("div", "card wait");
   add(card, add(el("div", "row"),
     el("span", "tag", w.tag || "waiting"),
-    el("b", "grow ellipsis", w.project),
-    el("span", "muted", age(now - w.since))));
-  add(card, el("div", "line", w.summary || w.reason || KINDS[w.kind] || ""));
+    el("span", "name grow ellipsis", w.project),
+    el("span", "muted num", age(now - w.since))));
+  add(card, el("div", "say", w.summary || w.reason || KINDS[w.kind] || ""));
   card.addEventListener("click", () => openSheet(w.session_id));
   return card;
 }
@@ -323,7 +450,7 @@ function waitCard(w, now) {
 function paneRow(p, now, total) {
   const row = el("div", "pane" + (p.agent ? " agent" : ""));
   const head = add(el("div", "row"), dot(p.agent), el("span", "grow ellipsis", p.label),
-    el("span", "muted" + (p.over ? " over" : ""), ram(p.rss + p.mcp_rss, total)));
+    el("span", "muted num" + (p.over ? " over" : ""), ram(p.rss + p.mcp_rss, total)));
   add(row, head);
   const where = p.cwd_display === "." ? "" : p.cwd_display;
   let sub = where;
@@ -339,26 +466,27 @@ function paneRow(p, now, total) {
 }
 
 function projectCard(g, now, total) {
-  const card = el("div", "card");
+  const card = el("div", "card proj");
+  if (g.accent && g.kind !== "other") card.style.borderLeftColor = g.accent; // CSSOM: CSP allows it
   const head = el("div", "row proj-head");
-  const sw = el("span", "swatch");
-  if (g.accent) sw.style.background = g.accent;
   const agents = g.panes.filter((p) => p.agent);
   const dots = el("span", "dots");
   for (const p of agents) add(dots, dot(p.agent));
   const isOpen = opened.has(g.name);
-  add(head, g.kind === "other" ? null : sw, el("b", "grow ellipsis", g.name), dots,
-    el("span", "spark", g.ram_spark), el("span", "muted" + (g.over ? " over" : ""), ram(g.rss, total)),
+  add(head, el("span", "name grow ellipsis", g.name), dots, spark(g.ram_spark),
+    el("span", "muted num" + (g.over ? " over" : ""), ram(g.rss, total)),
     el("span", "chev", isOpen ? "▾" : "▸"));
   add(card, head);
+  if (g.path) add(card, el("div", "muted small ellipsis", g.path));
   const shells = g.panes.length - agents.length;
-  const parts = [];
-  if (g.spend_usd) parts.push(usd(g.spend_usd) + " this month");
-  if (agents.length) parts.push(agents.length + (agents.length === 1 ? " agent" : " agents"));
-  if (shells) parts.push(shells + (shells === 1 ? " pane" : " panes"));
-  if (g.docker.length) parts.push(g.docker.length + " docker");
-  parts.push("CPU " + pct(g.cpu_pct));
-  add(card, el("div", "line small", (g.path ? g.path + " · " : "") + parts.join(" · ")));
+  const facts = el("div", "facts");
+  const fact = (text) => add(facts, el("span", "fact", text));
+  if (g.spend_usd) fact(usd(g.spend_usd) + " this month");
+  if (agents.length) fact(agents.length + (agents.length === 1 ? " agent" : " agents"));
+  if (shells) fact(shells + (shells === 1 ? " pane" : " panes"));
+  if (g.docker.length) fact(g.docker.length + " docker");
+  fact("CPU " + pct(g.cpu_pct));
+  add(card, facts);
   if (isOpen) {
     const list = el("div", "panes");
     for (const p of g.panes) add(list, paneRow(p, now, total));
@@ -393,7 +521,10 @@ function render(snap) {
   const waiting = $("waiting");
   clear(waiting);
   $("waiting-title").textContent = "Waiting on you" + (snap.waiting.length ? " · " + snap.waiting.length : "");
-  if (!snap.waiting.length) add(waiting, el("div", "empty", "Nothing is waiting on you."));
+  $("count").textContent = snap.waiting.length || "";
+  if (!snap.waiting.length) {
+    add(waiting, add(el("div", "card clear"), el("span", "dot working"), el("span", null, "Nothing is waiting on you.")));
+  }
   for (const w of snap.waiting) add(waiting, waitCard(w, snap.now));
   const projects = $("projects");
   clear(projects);
@@ -684,15 +815,16 @@ function renderTrends() {
   });
   add(body, pick);
   if (!trends.rows.length) { add(body, el("p", "muted", NO_USAGE)); return; }
-  add(body, add(el("div", "row muted small"), el("span", "grow", trends.first), el("span", null, trends.today)));
+  add(body, add(el("div", "row muted small range"), el("span", "grow", trends.first), el("span", null, trends.today)));
+  const rows = add(body, el("div", "grid2")).lastChild;
   if (figure === "context") {
     if (!trends.context) { add(body, el("p", "muted", "loading…")); return; }
-    add(body, el("p", "muted small", "peak context per day, log scale · tap a day for its sessions"));
-    for (const r of trends.context.rows) add(body, contextRow(r, trends.context));
+    body.insertBefore(el("p", "muted small range", "peak context per day, log scale · tap a day for its sessions"), rows);
+    for (const r of trends.context.rows) add(rows, contextRow(r, trends.context));
     panel.scrollTop = scroll;
     return;
   }
-  for (const r of trends.rows) if (r.figures[figure]) add(body, trendRow(r));
+  for (const r of trends.rows) if (r.figures[figure]) add(rows, trendRow(r));
   if (figure === "cost" && trends.unpriced.length) {
     add(body, el("p", "muted small", "no price: " + trends.unpriced.join(", ")));
   }
@@ -743,6 +875,7 @@ function openTrends() {
   clear($("sheet-body"));
   add($("sheet-body"), el("p", "muted", "loading…"));
   $("sheet").classList.add("show");
+  tab("trends");
   loadTrends();
   trendsTimer = setInterval(loadTrends, TRENDS_EVERY_MS);
 }
@@ -794,7 +927,8 @@ function pmBand(b) {
     for (const card of cards) add(c, pmCard(card));
     return c;
   };
-  add(box, col("todo (" + b.todo.length + ")", b.todo), col("onit (" + b.onit.length + ")", b.onit));
+  const cols = add(box, el("div", "pm-cols")).lastChild;
+  add(cols, col("todo (" + b.todo.length + ")", b.todo), col("onit (" + b.onit.length + ")", b.onit));
   const done = add(el("div", "pm-col"), el("h4", null, "done · 7 days"));
   if (b.done.note) add(done, el("p", "muted small", b.done.note));
   for (const x of b.done.bullets) {
@@ -802,14 +936,15 @@ function pmBand(b) {
     x.refs.forEach((r, i) => add(p, githubLink(i === 0 ? x.url : null, "#" + r)));
     add(done, p);
   }
-  return add(box, done);
+  add(cols, done);
+  return box;
 }
 
 function renderPm() {
   const body = $("sheet-body");
   const panel = body.parentElement, scroll = panel.scrollTop;
   clear(body);
-  add(body, el("h3", null, "Projects"));
+  add(body, el("h3", null, "Board"));
   if (!pm.bands) { add(body, el("p", "muted", NO_BOARD)); return; }
   for (const b of pm.bands) add(body, pmBand(b));
   panel.scrollTop = scroll;
@@ -847,8 +982,19 @@ function openPm() {
   clear($("sheet-body"));
   add($("sheet-body"), el("p", "muted", "loading…"));
   $("sheet").classList.add("show");
+  tab("pm");
   loadPm();
   pmTimer = setInterval(loadPm, PM_EVERY_MS);
+}
+
+// Now is the list; Board and Trends replace it as pages (#188)
+let tabOn = "now";
+function tab(name) {
+  for (const t of ["now", "pm", "trends"]) $(t).classList.toggle("on", t === name);
+  document.body.classList.toggle("paged", name !== "now");
+  $("sheet").classList.toggle("page", name !== "now");
+  if (name !== tabOn) window.scrollTo(0, 0);
+  tabOn = name;
 }
 
 function openSheet(id) {
@@ -869,12 +1015,14 @@ function closeSheet() {
   if (pmTimer) clearInterval(pmTimer);
   pmTimer = null;
   $("sheet").classList.remove("show");
+  tab("now");
 }
 
 $("close").addEventListener("click", closeSheet);
+$("now").addEventListener("click", closeSheet);
 $("trends").addEventListener("click", openTrends);
 $("pm").addEventListener("click", openPm);
-$("sheet").addEventListener("click", (e) => { if (e.target === $("sheet")) closeSheet(); });
+$("sheet").addEventListener("click", (e) => { if (e.target === $("sheet") && tabOn === "now") closeSheet(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") { poll(); loadTrends(); loadPm(); }
