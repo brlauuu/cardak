@@ -1002,3 +1002,27 @@ def test_unmute_without_the_key_writes_nothing(tmp_path: Path) -> None:
     set_muted(p, False)
     assert p.read_text() == SAMPLE
     assert p.stat().st_mtime_ns == stamp
+
+
+def test_unmute_takes_out_the_table_a_mute_added(tmp_path: Path) -> None:
+    p = tmp_path / "projects.toml"
+    p.write_text(SAMPLE)
+    set_muted(p, True)
+    set_muted(p, False)
+    assert p.read_text() == SAMPLE
+
+
+@pytest.mark.parametrize(
+    ("notify", "how"),
+    [
+        ('notify.sound = "off"\n', "dotted keys"),
+        ('notify = { sound = "off" }\n', "an inline table"),
+    ],
+)
+def test_mute_refuses_a_table_it_could_not_unmute(tmp_path: Path, notify: str, how: str) -> None:
+    # #195 review: a dotted [notify] took the mute and then refused the unmute
+    p = tmp_path / "projects.toml"
+    p.write_text(notify)
+    with pytest.raises(ConfigError, match=how):
+        set_muted(p, True)
+    assert p.read_text() == notify

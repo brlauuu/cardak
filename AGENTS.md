@@ -345,7 +345,10 @@ input, #70), `collectors/github.py` (every `gh` call, #68).
   (no pack is read), which covers the hook and the daemon: both get it with the config they
   already read. `theme_sound` and `alerts.check` don't know about it, so a misnamed sound still
   warns while muted. The top bar's left part ends with "muted"; the footer's label is "Mute"
-  in both states (a binding's label is fixed).
+  in both states (a binding's label is fixed). A `[notify]` written with dotted keys or as an
+  inline table is refused before the mute is written (tomlkit took the mute and then couldn't
+  take it back); a table the mute itself added goes again with the unmute. The first snapshot
+  after `M` may have been built before it, so the deck puts its own state on that one.
 - Random's pool (`alerts.theme_pool`): the packs' `input.required` clips plus `sounds_dir` for
   waiting (the five bundled sounds only when no pack has one, which is the pre-#91 pool),
   `resource.limit` clips or `bell` for memory, and `chime` for other. A named sound is a bundled

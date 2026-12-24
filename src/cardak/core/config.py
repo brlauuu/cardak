@@ -642,7 +642,7 @@ def set_muted(path: Path, muted: bool) -> None:
     load(path)  # refuses a broken file before anything is written
     target = path.resolve()
     import tomlkit
-    from tomlkit.items import Table
+    from tomlkit.items import InlineTable, Table
 
     doc = tomlkit.parse(_read(target) or "")
     table = doc.get("notify")
@@ -651,7 +651,10 @@ def set_muted(path: Path, muted: bool) -> None:
             return
         table = tomlkit.table()
         doc.add("notify", table)
-    if not isinstance(table, Table):
+    # refused before the first write: a mute that can't be taken back is worse than none
+    if isinstance(table, InlineTable):
+        raise ConfigError(path, "[notify] is written as an inline table; edit it by hand")
+    if not isinstance(table, Table) or table.is_super_table():
         raise ConfigError(path, "[notify] is written with dotted keys; edit it by hand")
     if muted:
         _set_key(table, "muted", True)
@@ -659,7 +662,16 @@ def set_muted(path: Path, muted: bool) -> None:
         del table["muted"]
     else:
         return
-    _write_doc(path, target, doc)
+    from tomlkit.items import Null
+
+    added = all(isinstance(item, Null) for _, item in table.value.body)
+    if added:  # the table a mute added: nothing of the user's is in it
+        del doc["notify"]
+    text = tomlkit.dumps(doc)
+    if added and text.endswith("\n\n"):
+        text = text[:-1]  # the blank line tomlkit put above the table when it was last
+    _parse(path, text)
+    _atomic_write(path, target, text)
 
 
 def _summary_doc(path: Path) -> tuple[Path, "TOMLDocument", "Table"]:

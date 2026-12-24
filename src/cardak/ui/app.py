@@ -434,6 +434,7 @@ class DeckApp(App[None]):
         self.resource_log = log  # its own cardak.db connection: events, crash banner, history
         self._crash: ResourceEvent | None = None
         self._cap_noticed = False  # the summary-limit notice shows once per run
+        self._muted: bool | None = None  # what `M` just set, for one snapshot (#195)
         self.waiting_only = False
         self.interval = interval
         self.raw: DeckSnapshot | None = None
@@ -568,6 +569,9 @@ class DeckApp(App[None]):
         self.call_from_thread(self.apply_snapshot, snap)
 
     def apply_snapshot(self, snap: DeckSnapshot) -> None:
+        if self._muted is not None:
+            # the first snapshot after `M` may have been built before it (#195)
+            snap, self._muted = replace(snap, muted=self._muted), None
         if snap == self.raw:
             return
         self.raw = snap
@@ -968,6 +972,7 @@ class DeckApp(App[None]):
         except ConfigError as e:
             self.notify(escape(str(e)), severity="error")
             return
+        self._muted = muted
         self.raw = replace(self.raw, muted=muted)  # shown now; the next poll reads it back
         self._show_top(self.raw)
         self.notify("Sounds muted" if muted else "Sounds on")

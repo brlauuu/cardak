@@ -2501,3 +2501,30 @@ async def test_mute_needs_a_readable_config() -> None:
         await pilot.pause()
         assert source.mutes == []
         assert "Fix projects.toml before muting." in notices(app)
+
+
+async def test_a_poll_from_before_the_mute_does_not_undo_its_label() -> None:
+    # #195 review: a snapshot built before M landed after it and took "muted" off the top bar
+    source = StubSource(SNAP)
+    app = DeckApp(source, interval=3600)
+    async with app.run_test(size=(120, 30)) as pilot:
+        await settle(app, pilot)
+        await pilot.press("M")
+        await pilot.pause()
+        app.apply_snapshot(replace(SNAP, n_panes=5))  # built before the toggle: not muted
+        await pilot.pause()
+        assert _top(app).endswith("5 panes · muted")
+
+
+async def test_mute_reports_a_config_that_broke_since_the_last_poll() -> None:
+    class Failing(StubSource):
+        def toggle_muted(self) -> bool:
+            raise ConfigError(Path("projects.toml"), "[notify] is written with dotted keys")
+
+    app = DeckApp(Failing(SNAP), interval=3600)
+    async with app.run_test() as pilot:
+        await settle(app, pilot)
+        await pilot.press("M")
+        await pilot.pause()
+        assert any("dotted keys" in n for n in notices(app))
+        assert "muted" not in _top(app)
