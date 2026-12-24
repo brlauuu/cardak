@@ -9,6 +9,8 @@ for fixes, dependencies and internal work. See "Versioning and releases" in
 
 ## Unreleased
 
+## 0.25.0 — 2026-12-24
+
 ### Added
 
 - The phone page's Board has a **New issue** button for the picked project: it opens GitHub's
