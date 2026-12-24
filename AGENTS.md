@@ -680,6 +680,20 @@ input, #70), `collectors/github.py` (every `gh` call, #68).
   the code otherwise. Checked 2026-12-12 in a separate WezTerm 20240203 at 100×34 and 100×24:
   OpenCV's detector read the link from a capture of each window. (Textual's SVG export draws
   hairline seams between cells, which that detector doesn't read through; WezTerm draws none.)
+- **The page's layout (#188):** a sticky top bar (the mark, the version, the freshness dot),
+  gauge tiles (RAM, CPU, the two plan limits, the month's spend), then waits and projects. The
+  tabs (Now, Board for the PM view, Trends) are a bar fixed to the bottom under 720 px and a
+  segmented control in the top bar from there; `#tabs` sits inside `#top`, so the top bar must
+  not get a `backdrop-filter` or a transform (either makes it the fixed bar's containing block).
+  Board and Trends are pages, not sheets: `tab()` puts `page` on `#sheet` and `paged` on the
+  body, which hides the list and lets the sheet flow in the document; only a session's detail
+  is a sheet over the list. From 720 px the waits sit beside the projects (two columns of them
+  from 1100 px) and the board's three columns side by side. The limit tiles are cut from
+  `limitParts` (`limitTiles`), the function a node test keeps equal to the deck's label, and
+  the RAM graphs are bars drawn from the deck's own string (`sparkBars`). Colors set from data
+  go through CSSOM. The server reads the page once, at start: restart it after an edit. Looked
+  at on 2026-12-24 in Chromium at 390×844, 820×1180 and 1180×820, each view, on the screens
+  script's invented data; not on a real iPhone or iPad.
 - `cardak web setup` and `off` call `systemctl --user` on the real service: XDG scratch dirs don't
   isolate it. Live checks write `[web]` and the key by hand instead.
 - Verified 2026-10-27 against a scratch daemon and a headless `wezterm-mux-server`, in headless
