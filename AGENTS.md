@@ -1070,3 +1070,6 @@ input, #70), `collectors/github.py` (every `gh` call, #68).
   `qr_text` (rows × columns of one code, 37 × 19 cells), `config.load` at fan-in 18 (`m` reads
   the config again on each press, by design), and the dead-code candidates Textual calls
   (`QrScreen`'s `compose`, `on_mount`, `on_resize`, `action_close`, and `DeckApp.action_mobile`).
+- **#195 (mute)** adds `config.set_muted` and `LiveSource.toggle_muted`. Accepted: `config._read`
+  and `config.load` with one more caller each (the hotspot and fan-in accepted since #30 and
+  M7), and one more dead-code candidate (`DeckApp.action_mute`, called through the `M` binding).
