@@ -195,6 +195,11 @@ h2 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: v
 .pm-done a { color: var(--link); margin-left: 4px; }
 .pm-error { color: var(--waiting); }
 #sheet .band > .pm-error { margin: 0 2px 8px; }
+.pm-head { align-items: center; margin: 0 2px 8px; min-height: 36px; }
+.pm-head p { margin: 0; }
+.pm-new { flex: none; display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px;
+  border-radius: 18px; background: var(--card); color: var(--link); font-size: 13px; font-weight: 600;
+  text-decoration: none; white-space: nowrap; }
 /* a tablet: tabs in the top bar, the gauges in one row, waits beside the projects */
 @media (min-width: 720px) {
   body { padding-bottom: calc(env(safe-area-inset-bottom) + 20px); }
@@ -938,13 +943,21 @@ function pmError(b) {
 // a band's open issues: its todo, and the onit cards that are issues
 function pmOpen(b) { return b.todo.length + b.onit.filter((c) => c.kind === "issue").length; }
 
-// one project's board: on a phone one column at a time, picked by `pmCol`; side by side on a tablet
-function pmBand(b) {
-  const box = el("div", "band");
+// a band's first line: what was read and when, and "New issue" (#198), a plain link to GitHub's
+// form: a phone with GitHub's app opens it there, any other browser in a new tab
+function pmHead(b) {
   const head = [];
   if (b.repo && (b.fetched_ago !== null || !b.error)) head.push(pmOpen(b) + " open");
   if (b.fetched_ago !== null) head.push("fetched " + age(b.fetched_ago) + " ago");
-  if (head.length) add(box, el("p", "muted small range", head.join(" · ")));
+  const url = b.new_issue && b.new_issue.startsWith(GITHUB) ? b.new_issue : null;
+  if (!head.length && !url) return null;
+  return add(el("div", "row pm-head"), el("p", "muted small grow", head.join(" · ")),
+    url ? githubLink(url, "New issue", "pm-new") : null);
+}
+
+// one project's board: on a phone one column at a time, picked by `pmCol`; side by side on a tablet
+function pmBand(b) {
+  const box = add(el("div", "band"), pmHead(b));
   if (b.error) add(box, el("p", "small pm-error", pmError(b)));
   const seg = add(box, el("div", "seg")).lastChild;
   const cols = add(box, el("div", "pm-cols show-" + pmCol)).lastChild;

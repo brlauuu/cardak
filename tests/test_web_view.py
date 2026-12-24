@@ -357,6 +357,19 @@ def test_pm_json_keeps_github_links_and_colors() -> None:
     assert card["labels"][0]["color"] == "d73a4a"
 
 
+def test_pm_json_links_to_a_new_issue() -> None:
+    from dataclasses import replace
+
+    from cardak.core.pm import Board
+    from cardak.web.view import pm_json
+
+    board = _pm_board()
+    band = pm_json(board, 1000.0)["bands"][0]  # type: ignore[index]
+    assert band["new_issue"] == "https://github.com/example/webshop/issues/new"
+    local = Board((replace(board.bands[0], repo=None),), 900.0)  # a project that isn't on GitHub
+    assert pm_json(local, 1000.0)["bands"][0]["new_issue"] is None  # type: ignore[index]
+
+
 def test_pm_json_none() -> None:
     from cardak.web.view import pm_json
 

@@ -19,7 +19,7 @@ from cardak.core.context import (
 )
 from cardak.core.detail import shown_path, turn_text, words
 from cardak.core.limits import LimitView
-from cardak.core.pm import Band, Board, Card
+from cardak.core.pm import Band, Board, Card, new_issue_url
 from cardak.core.snapshot import AgentView, DeckSnapshot, Group, PaneRow
 from cardak.core.summary import TAGS
 from cardak.core.trends import (
@@ -333,6 +333,7 @@ def _pm_band(b: Band, now: float) -> Json:
     return {
         "name": b.name,
         "repo": b.repo,
+        "new_issue": _github_url(new_issue_url(b)),
         "fetched_ago": None if b.fetched_at is None else round(now - b.fetched_at),
         "error": b.error,
         "retry_in": None if b.retry_at is None else max(0, round(b.retry_at - now)),

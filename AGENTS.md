@@ -701,7 +701,11 @@ input, #70), `collectors/github.py` (every `gh` call, #68).
   is a sheet over the list. From 720 px the waits sit beside the projects (two columns of them
   from 1100 px) and the board's three columns side by side. Board shows one project at a time,
   picked from a row of pills (`pmPick`, kept by name across refreshes); under 720 px also one
-  column at a time (`pmCol`: Todo, On it, Done). The limit tiles are cut from
+  column at a time (`pmCol`: Todo, On it, Done). The band's first line ends with "New issue"
+  (#198, `pmHead`): a plain `target="_blank"` link to the band's `new_issue`
+  (`pm.new_issue_url`, the address `n` opens in the deck, whitelisted like every GitHub link),
+  with no custom scheme: the phone's own link handling opens GitHub's app when it is installed,
+  else a browser tab. Not checked on a device with the app. The limit tiles are cut from
   `limitParts` (`limitTiles`), the function a node test keeps equal to the deck's label, and
   the RAM graphs are bars drawn from the deck's own string (`sparkBars`). Colors set from data
   go through CSSOM. The server reads the page once, at start: restart it after an edit. Looked
