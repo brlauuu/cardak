@@ -338,6 +338,13 @@ input, #70), `collectors/github.py` (every `gh` call, #68).
   hook's ping), **memory** (`core/daemon.THEME_BY_KIND`: the `memory`, `big` and `growth` alerts,
   and a loud crash report) and **other** (`busy`, `machine_busy`). The old `sound` key stands for
   waiting; a `sound = "off"` with no theme key set silences all three.
+- **Mute (#195):** `M` in the deck writes `[notify] muted = true` (`config.set_muted`, through
+  `LiveSource.set_muted`) and takes the key out again on the next press; no theme key is
+  touched, so unmuting needs nothing remembered. `alerts._play` checks it before anything else
+  (no pack is read), which covers the hook and the daemon: both get it with the config they
+  already read. `theme_sound` and `alerts.check` don't know about it, so a misnamed sound still
+  warns while muted. The top bar's left part ends with "muted"; the footer's label is "Mute"
+  in both states (a binding's label is fixed).
 - Random's pool (`alerts.theme_pool`): the packs' `input.required` clips plus `sounds_dir` for
   waiting (the five bundled sounds only when no pack has one, which is the pre-#91 pool),
   `resource.limit` clips or `bell` for memory, and `chime` for other. A named sound is a bundled

@@ -90,9 +90,14 @@ class StubSource:
         self.seen_panes: list[int] = []
         self.sessions: dict[str, SessionState] = {}
         self.info: SummaryInfo | None = None
+        self.mutes: list[bool] = []
 
     def poll(self) -> DeckSnapshot:
-        return self.snaps.pop(0) if len(self.snaps) > 1 else self.snaps[0]
+        snap = self.snaps.pop(0) if len(self.snaps) > 1 else self.snaps[0]
+        return replace(snap, muted=self.mutes[-1]) if self.mutes else snap
+
+    def set_muted(self, muted: bool) -> None:
+        self.mutes.append(muted)
 
     def add_project(self, name: str, path: Path) -> None:
         if self.fail_add:
@@ -2449,3 +2454,35 @@ async def test_m_is_in_the_footer() -> None:
         assert ("m", "Mobile") in [
             (key.key, key.description) for key in app.screen.query(FooterKey) if key.display
         ]
+
+
+async def test_shift_m_mutes_and_unmutes() -> None:
+    from importlib.metadata import version
+
+    source = StubSource(SNAP)
+    app = DeckApp(source, interval=3600)
+    async with app.run_test(size=(120, 30)) as pilot:
+        await settle(app, pilot)
+        await pilot.press("M")
+        await app.workers.wait_for_complete()
+        await settle(app, pilot)
+        assert source.mutes == [True]
+        assert "Sounds muted" in notices(app)
+        assert _top(app) == f"cardak {version('cardak')} · 2 projects · 4 panes · muted"
+        await pilot.press("M")
+        await app.workers.wait_for_complete()
+        await settle(app, pilot)
+        assert source.mutes == [True, False]
+        assert "Sounds on" in notices(app)
+        assert "muted" not in _top(app)
+
+
+async def test_mute_needs_a_readable_config() -> None:
+    source = StubSource(SNAP, can_add=False)
+    app = DeckApp(source, interval=3600)
+    async with app.run_test() as pilot:
+        await settle(app, pilot)
+        await pilot.press("M")
+        await pilot.pause()
+        assert source.mutes == []
+        assert "Fix projects.toml before muting." in notices(app)

@@ -659,11 +659,18 @@ class LiveSource:
             config_warnings=self._warnings_now(),
             summary_capped=capped,
             summary_limit=self._config.summary.monthly_limit_usd,
+            muted=self._config.notify.muted,
         )
 
     def add_project(self, name: str, path: Path) -> None:
         with self._lock:
             config_mod.add_project(self.config_file, name, path)
+            self._reload_if_changed(themes_now=False)
+
+    def set_muted(self, muted: bool) -> None:
+        """The deck's `M` (#195): the hook and the daemon read the same key."""
+        with self._lock:
+            config_mod.set_muted(self.config_file, muted)
             self._reload_if_changed(themes_now=False)
 
 

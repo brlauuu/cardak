@@ -1130,3 +1130,16 @@ def test_inactive_projects_are_listed_with_wezterm_unreachable(tmp_path: Path) -
     cfg.write_text(TWO_PROJECTS)
     snap = make(cfg, list_panes=unavailable).poll()
     assert [g.name for g in snap.inactive] == ["webshop", "blog", "api"]
+
+
+def test_set_muted_shows_in_the_next_snapshot(tmp_path: Path) -> None:
+    cfg = tmp_path / "projects.toml"
+    cfg.write_text('[notify]\nwaiting_sound = "bell"\n')
+    source = make(cfg)
+    assert not source.poll().muted
+    source.set_muted(True)
+    assert source.poll().muted
+    assert source.config.notify.waiting_sound == "bell"
+    source.set_muted(False)
+    assert not source.poll().muted
+    assert "muted" not in cfg.read_text()
