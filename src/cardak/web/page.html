@@ -168,12 +168,25 @@ h2 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: v
 .cplot polyline { fill: none; stroke-width: 1.1; stroke-linejoin: round; }
 .s0 { stroke: #56b6c2; } .s1 { stroke: #c678dd; } .s2 { stroke: #e5c07b; } .s3 { stroke: #98c379; }
 .s4 { stroke: #61afef; } .s5 { stroke: #e06c75; } .s6 { stroke: #7fdbe6; } .s7 { stroke: #e08cf0; }
-.pm-col { margin-top: 8px; min-width: 0; }
-a.pm-card { display: block; color: inherit; text-decoration: none; padding: 8px 0 7px;
-  border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
-a.pm-card:last-child { border-bottom: none; }
+.pills { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px 10px; padding: 0 16px; }
+.pills::-webkit-scrollbar { display: none; }
+.pill { flex: none; min-height: 38px; padding: 0 14px; border-radius: 19px; background: var(--card);
+  color: var(--muted); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.pill.on { background: var(--text); color: var(--bg); }
+.pill .n { margin-left: 7px; font-weight: 500; opacity: .75; font-variant-numeric: tabular-nums; }
+.pill.err .n::after { content: " !"; color: var(--waiting); }
+.seg { display: flex; background: var(--card); border-radius: 11px; padding: 3px; gap: 2px; margin-bottom: 10px; }
+.seg button { flex: 1; min-height: 36px; border-radius: 9px; color: var(--muted); font-size: 13px;
+  font-weight: 600; white-space: nowrap; }
+.seg button.on { background: var(--raised); color: var(--text); }
+.pm-col { display: none; min-width: 0; }
+.pm-col h4 { display: none; }
+.show-todo .c-todo, .show-onit .c-onit, .show-done .c-done { display: block; }
+.pm-card { display: block; color: inherit; text-decoration: none; background: var(--card); border-radius: 12px;
+  padding: 10px 12px; margin-bottom: 8px; overflow-wrap: anywhere; }
+.chips { margin: 4px 0 2px; display: flex; flex-wrap: wrap; gap: 4px; }
 .pm-card .num { color: var(--muted); }
-.chip { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 7px; margin-left: 4px;
+.chip { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 7px;
   color: #111; white-space: nowrap; }
 .lc0 { background: #e06c75; } .lc1 { background: #98c379; } .lc2 { background: #e5c07b; }
 .lc3 { background: #61afef; } .lc4 { background: #c678dd; } .lc5 { background: #56b6c2; }
@@ -181,6 +194,7 @@ a.pm-card:last-child { border-bottom: none; }
 .pm-done { margin: 4px 0; }
 .pm-done a { color: var(--link); margin-left: 4px; }
 .pm-error { color: var(--waiting); }
+#sheet .band > .pm-error { margin: 0 2px 8px; }
 /* a tablet: tabs in the top bar, the gauges in one row, waits beside the projects */
 @media (min-width: 720px) {
   body { padding-bottom: calc(env(safe-area-inset-bottom) + 20px); }
@@ -200,7 +214,11 @@ a.pm-card:last-child { border-bottom: none; }
   #sheet.show { align-items: center; }
   #sheet .panel { border-radius: 20px; padding-top: 18px; }
   #sheet .panel::before { display: none; }
-  .pm-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 20px; }
+  .pm-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 16px; align-items: start; }
+  .pm-col, .pm-col h4 { display: block; }
+  #sheet .pm-col h4 { margin: 4px 2px 8px; }
+  .seg { display: none; }
+  .pills { flex-wrap: wrap; overflow: visible; margin: 0 0 12px; padding: 0; }
 }
 @media (min-width: 900px) {
   .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; align-items: start; }
@@ -252,7 +270,7 @@ const $ = (id) => document.getElementById(id);
 let key = null, last = null, timer = null, sheetId = null, stopped = false, inflight = false;
 const opened = new Set();
 let trends = null, trendsOpen = false, trendsTimer = null, figure = "cost", trendsHeld = false;
-let pm = null, pmOpen = false, pmTimer = null;
+let pm = null, pmShown = false, pmTimer = null, pmPick = null, pmCol = "todo";
 const sentWith = new WeakMap();  // response -> the key its request carried
 const ctxDay = new Map();  // "<kind>/<name>" -> the day picked on its plot ("2026-10-25"), across refreshes
 
@@ -899,13 +917,17 @@ function githubLink(url, text, cls) {
 
 function pmCard(c) {
   const a = githubLink(c.url, null, "pm-card");
-  const top = add(el("div"), el("span", "num", "#" + c.number + " "), el("span", null, c.title));
-  for (const l of c.labels) add(top, el("span", "chip " + labelClass(l.name), l.name));
+  add(a, add(el("div"), el("span", "num", "#" + c.number + " "), el("span", null, c.title)));
+  if (c.labels.length) {
+    const chips = el("div", "chips");
+    for (const l of c.labels) add(chips, el("span", "chip " + labelClass(l.name), l.name));
+    add(a, chips);
+  }
   const where = [c.branch, c.pr !== null ? "PR #" + c.pr + " open" : null].filter(Boolean);
   if (c.kind === "pr") where.reverse();
   const line = el("div", "muted small", where.length ? where.join(" · ") : "updated " + age(c.updated_ago) + " ago");
   if (c.session) { add(line, el("span", null, " "), el("span", "dot " + c.session)); add(line, el("span", null, " " + c.session)); }
-  return add(a, top, line);
+  return add(a, line);
 }
 
 function pmError(b) {
@@ -913,45 +935,71 @@ function pmError(b) {
   return b.error + (b.retry_in > 0 ? " · retry in " + limitUntil(b.retry_in) : " · retrying");
 }
 
+// a band's open issues: its todo, and the onit cards that are issues
+function pmOpen(b) { return b.todo.length + b.onit.filter((c) => c.kind === "issue").length; }
+
+// one project's board: on a phone one column at a time, picked by `pmCol`; side by side on a tablet
 function pmBand(b) {
-  const box = el("div", "trend");
-  const issues = b.todo.length + b.onit.filter((c) => c.kind === "issue").length;
-  add(box, el("h3", null, b.name));
+  const box = el("div", "band");
   const head = [];
-  if (b.repo && (b.fetched_ago !== null || !b.error)) head.push(issues + " open");
+  if (b.repo && (b.fetched_ago !== null || !b.error)) head.push(pmOpen(b) + " open");
   if (b.fetched_ago !== null) head.push("fetched " + age(b.fetched_ago) + " ago");
-  add(box, el("p", "muted small", head.join(" · ")));
+  if (head.length) add(box, el("p", "muted small range", head.join(" · ")));
   if (b.error) add(box, el("p", "small pm-error", pmError(b)));
-  const col = (title, cards) => {
-    const c = add(el("div", "pm-col"), el("h4", null, title));
-    for (const card of cards) add(c, pmCard(card));
-    return c;
+  const seg = add(box, el("div", "seg")).lastChild;
+  const cols = add(box, el("div", "pm-cols show-" + pmCol)).lastChild;
+  const col = (key, title, n, kids) => {
+    const pick = el("button", key === pmCol ? "on" : null, title + (n === null ? "" : " " + n));
+    pick.type = "button";
+    pick.addEventListener("click", () => { pmCol = key; renderPm(); });
+    add(seg, pick);
+    const c = add(el("div", "pm-col c-" + key), el("h4", null, title + (n === null ? "" : " · " + n)));
+    for (const k of kids) add(c, k);
+    if (!kids.length) add(c, el("p", "muted empty", "Nothing here."));
+    add(cols, c);
   };
-  const cols = add(box, el("div", "pm-cols")).lastChild;
-  add(cols, col("todo (" + b.todo.length + ")", b.todo), col("onit (" + b.onit.length + ")", b.onit));
-  const done = add(el("div", "pm-col"), el("h4", null, "done · 7 days"));
-  if (b.done.note) add(done, el("p", "muted small", b.done.note));
-  for (const x of b.done.bullets) {
-    const p = add(el("p", "pm-done"), el("span", null, x.text));
-    x.refs.forEach((r, i) => add(p, githubLink(i === 0 ? x.url : null, "#" + r)));
-    add(done, p);
+  col("todo", "Todo", b.todo.length, b.todo.map(pmCard));
+  col("onit", "On it", b.onit.length, b.onit.map(pmCard));
+  const done = [];
+  if (b.done.note) done.push(el("p", "muted small", b.done.note));
+  if (b.done.bullets.length) {
+    const list = el("div", "pm-card");
+    for (const x of b.done.bullets) {
+      const line = add(el("p", "pm-done"), el("span", null, x.text));
+      x.refs.forEach((r, i) => add(line, githubLink(i === 0 ? x.url : null, "#" + r)));
+      add(list, line);
+    }
+    done.push(list);
   }
-  add(cols, done);
+  col("done", "Done · 7 days", null, done);
   return box;
 }
 
+// the projects as pills, and the picked one's board (#188)
 function renderPm() {
   const body = $("sheet-body");
   const scroll = window.scrollY;  // a page scrolls with the window
+  const strip = body.querySelector(".pills"), along = strip ? strip.scrollLeft : 0;
   clear(body);
   add(body, el("h3", null, "Board"));
   if (!pm.bands) { add(body, el("p", "muted", NO_BOARD)); return; }
-  for (const b of pm.bands) add(body, pmBand(b));
+  if (!pm.bands.length) return;
+  const picked = pm.bands.find((b) => b.name === pmPick) || pm.bands[0];
+  const pills = add(body, el("div", "pills")).lastChild;
+  for (const b of pm.bands) {
+    const pill = add(el("button", "pill" + (b === picked ? " on" : "") + (b.error ? " err" : "")),
+      el("span", null, b.name), b.repo ? el("span", "n", pmOpen(b)) : null);
+    pill.type = "button";
+    pill.addEventListener("click", () => { pmPick = b.name; renderPm(); });
+    add(pills, pill);
+  }
+  add(body, pmBand(picked));
+  pills.scrollLeft = along;
   window.scrollTo(0, scroll);
 }
 
 async function loadPm() {
-  if (!pmOpen || document.visibilityState !== "visible") return;
+  if (!pmShown || document.visibilityState !== "visible") return;
   let r;
   try {
     r = await get("/api/pm");
@@ -959,13 +1007,13 @@ async function loadPm() {
     if (!pm) unreachable(); // the list says it too
     return;
   }
-  if (!pmOpen) return;
+  if (!pmShown) return;
   if (badKey(r)) return;
   let b = null;
   if (r.ok) {
     try { b = await r.json(); } catch (e) { return; }
   }
-  if (!pmOpen) return;
+  if (!pmShown) return;
   if (!b) {
     if (!pm) { clear($("sheet-body")); add($("sheet-body"), el("p", "muted", "couldn't load the projects")); }
     return; // keep what the sheet shows
@@ -977,7 +1025,7 @@ async function loadPm() {
 function openPm() {
   if (stopped) return;
   closeSheet();
-  pmOpen = true;
+  pmShown = true;
   pm = null;
   clear($("sheet-body"));
   add($("sheet-body"), el("p", "muted", "loading…"));
@@ -1012,7 +1060,7 @@ function closeSheet() {
   trendsOpen = false;
   if (trendsTimer) clearInterval(trendsTimer);
   trendsTimer = null;
-  pmOpen = false;
+  pmShown = false;
   if (pmTimer) clearInterval(pmTimer);
   pmTimer = null;
   $("sheet").classList.remove("show");
