@@ -287,3 +287,17 @@ def test_same_stem_clips_are_both_named(tmp_path: Path) -> None:
     assert chosen("duo/A.mp3") == (d / "A.mp3").resolve()
     assert chosen("duo/A") == (d / "A.mp3").resolve()  # the first by file name
     assert check(NotifySettings(waiting_sound="duo/A.wav"), {}, packs) == []
+
+
+def test_muted_plays_nothing_and_reads_no_packs(monkeypatch: pytest.MonkeyPatch) -> None:
+    # #195: a mute silences every theme whatever it is set to; the notification still shows
+    def boom(*_a: object) -> None:
+        raise AssertionError("packs read")
+
+    monkeypatch.setattr("cardak.core.alerts.read_packs", boom)
+    spawned: list[list[str]] = []
+    which = {"pw-play": "/usr/bin/pw-play"}.get
+    muted = NotifySettings(muted=True, memory_sound="bell")
+    alert("notes", PING, muted, spawn=spawned.append, which=which)
+    resource_alert("warning", "t", "b", muted, theme="memory", spawn=spawned.append, which=which)
+    assert [argv[0] for argv in spawned] == ["notify-send", "notify-send"]

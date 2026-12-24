@@ -90,9 +90,15 @@ class StubSource:
         self.seen_panes: list[int] = []
         self.sessions: dict[str, SessionState] = {}
         self.info: SummaryInfo | None = None
+        self.mutes: list[bool] = []
 
     def poll(self) -> DeckSnapshot:
-        return self.snaps.pop(0) if len(self.snaps) > 1 else self.snaps[0]
+        snap = self.snaps.pop(0) if len(self.snaps) > 1 else self.snaps[0]
+        return replace(snap, muted=self.mutes[-1]) if self.mutes else snap
+
+    def toggle_muted(self) -> bool:
+        self.mutes.append(not (self.mutes and self.mutes[-1]))
+        return self.mutes[-1]
 
     def add_project(self, name: str, path: Path) -> None:
         if self.fail_add:
@@ -2449,3 +2455,76 @@ async def test_m_is_in_the_footer() -> None:
         assert ("m", "Mobile") in [
             (key.key, key.description) for key in app.screen.query(FooterKey) if key.display
         ]
+
+
+async def test_shift_m_mutes_and_unmutes() -> None:
+    from importlib.metadata import version
+
+    source = StubSource(SNAP)
+    app = DeckApp(source, interval=3600)
+    async with app.run_test(size=(120, 30)) as pilot:
+        await settle(app, pilot)
+        await pilot.press("M")
+        await app.workers.wait_for_complete()
+        await settle(app, pilot)
+        assert source.mutes == [True]
+        assert "Sounds muted" in notices(app)
+        assert _top(app) == f"cardak {version('cardak')} · 2 projects · 4 panes · muted"
+        await pilot.press("M")
+        await app.workers.wait_for_complete()
+        await settle(app, pilot)
+        assert source.mutes == [True, False]
+        assert "Sounds on" in notices(app)
+        assert "muted" not in _top(app)
+
+
+async def test_mute_follows_the_config_not_the_last_snapshot() -> None:
+    # #195: a snapshot from a failed poll knows nothing of the mute; the source decides
+    source = StubSource(SNAP)
+    source.mutes.append(True)
+    app = DeckApp(source, interval=3600)
+    async with app.run_test(size=(120, 30)) as pilot:
+        await settle(app, pilot)
+        app.raw = replace(SNAP, error="poll failed")
+        await pilot.press("M")
+        await pilot.pause()
+        assert source.mutes == [True, False]
+        assert "Sounds on" in notices(app)
+
+
+async def test_mute_needs_a_readable_config() -> None:
+    source = StubSource(SNAP, can_add=False)
+    app = DeckApp(source, interval=3600)
+    async with app.run_test() as pilot:
+        await settle(app, pilot)
+        await pilot.press("M")
+        await pilot.pause()
+        assert source.mutes == []
+        assert "Fix projects.toml before muting." in notices(app)
+
+
+async def test_a_poll_from_before_the_mute_does_not_undo_its_label() -> None:
+    # #195 review: a snapshot built before M landed after it and took "muted" off the top bar
+    source = StubSource(SNAP)
+    app = DeckApp(source, interval=3600)
+    async with app.run_test(size=(120, 30)) as pilot:
+        await settle(app, pilot)
+        await pilot.press("M")
+        await pilot.pause()
+        app.apply_snapshot(replace(SNAP, n_panes=5))  # built before the toggle: not muted
+        await pilot.pause()
+        assert _top(app).endswith("5 panes · muted")
+
+
+async def test_mute_reports_a_config_that_broke_since_the_last_poll() -> None:
+    class Failing(StubSource):
+        def toggle_muted(self) -> bool:
+            raise ConfigError(Path("projects.toml"), "[notify] is written with dotted keys")
+
+    app = DeckApp(Failing(SNAP), interval=3600)
+    async with app.run_test() as pilot:
+        await settle(app, pilot)
+        await pilot.press("M")
+        await pilot.pause()
+        assert any("dotted keys" in n for n in notices(app))
+        assert "muted" not in _top(app)

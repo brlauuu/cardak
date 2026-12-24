@@ -22,6 +22,7 @@ from cardak.core.config import (
     key_file,
     load,
     remove_provider,
+    set_muted,
     set_project_background,
     set_project_position,
     set_project_theme,
@@ -953,3 +954,75 @@ def test_step_spot_moves_and_stops_at_the_edges() -> None:
     assert step_spot(("right", "bottom"), 1, 1) == ("right", "bottom")
     assert step_spot(("left", "top"), -1, -1) == ("left", "top")
     assert step_spot((3, 1), -1, 0) == ("right", "bottom")  # custom: starts at bottom right
+
+
+def test_muted_parsed(tmp_path: Path) -> None:
+    f = tmp_path / "p.toml"
+    f.write_text("[notify]\nmuted = true\n")
+    assert load(f).notify.muted
+    assert not NotifySettings().muted
+
+
+def test_muted_must_be_a_boolean(tmp_path: Path) -> None:
+    f = tmp_path / "p.toml"
+    f.write_text('[notify]\nmuted = "yes"\n')
+    with pytest.raises(ConfigError, match="muted must be true or false"):
+        load(f)
+
+
+def test_set_muted_keeps_the_file(tmp_path: Path) -> None:
+    # #195: the theme keys and the comments are what unmuting gives back
+    p = tmp_path / "projects.toml"
+    before = (
+        '# top\n[notify]\nwaiting_sound = "peon/A"  # mine\nmemory_sound = "off"\n\n'
+        '# the projects\n[[project]]\nname = "a"\npath = "/srv/a"\n'
+    )
+    p.write_text(before)
+    set_muted(p, True)
+    assert load(p).notify.muted
+    assert load(p).notify.theme_sound("waiting") == "peon/A"
+    assert "muted = true\n\n# the projects\n[[project]]" in p.read_text()
+    set_muted(p, False)
+    assert p.read_text() == before
+
+
+def test_mute_adds_the_table(tmp_path: Path) -> None:
+    p = tmp_path / "projects.toml"
+    p.write_text(SAMPLE)
+    set_muted(p, True)
+    assert load(p).notify.muted
+    assert len(load(p).projects) == 2
+    assert "# my projects" in p.read_text()
+
+
+def test_unmute_without_the_key_writes_nothing(tmp_path: Path) -> None:
+    p = tmp_path / "projects.toml"
+    p.write_text(SAMPLE)
+    stamp = p.stat().st_mtime_ns
+    set_muted(p, False)
+    assert p.read_text() == SAMPLE
+    assert p.stat().st_mtime_ns == stamp
+
+
+def test_unmute_takes_out_the_table_a_mute_added(tmp_path: Path) -> None:
+    p = tmp_path / "projects.toml"
+    p.write_text(SAMPLE)
+    set_muted(p, True)
+    set_muted(p, False)
+    assert p.read_text() == SAMPLE
+
+
+@pytest.mark.parametrize(
+    ("notify", "how"),
+    [
+        ('notify.sound = "off"\n', "dotted keys"),
+        ('notify = { sound = "off" }\n', "an inline table"),
+    ],
+)
+def test_mute_refuses_a_table_it_could_not_unmute(tmp_path: Path, notify: str, how: str) -> None:
+    # #195 review: a dotted [notify] took the mute and then refused the unmute
+    p = tmp_path / "projects.toml"
+    p.write_text(notify)
+    with pytest.raises(ConfigError, match=how):
+        set_muted(p, True)
+    assert p.read_text() == notify

@@ -114,6 +114,8 @@ class DeckSource(Protocol):
 
     def add_project(self, name: str, path: Path) -> None: ...
 
+    def toggle_muted(self) -> bool: ...
+
     def set_look(
         self,
         project_path: Path,
@@ -362,6 +364,7 @@ class DeckApp(App[None]):
         Binding("x", "cleanup", "Cleanup"),
         Binding("s", "summaries", "Summaries"),
         Binding("m", "mobile", "Mobile"),
+        Binding("M", "mute", "Mute"),
         Binding("p", "pm_project", "PM"),
         Binding("n", "new_issue", "New issue"),
         Binding("P", "pm_all", "All projects", show=False),
@@ -373,7 +376,7 @@ class DeckApp(App[None]):
     DECK_ACTIONS = frozenset(
         {"add_project", "theme", "waiting_only", "detail", "find", "refresh", "cursor_down",
          "cursor_up", "clear_find", "event_log", "dismiss_crash", "history", "checkpoint",
-         "recap", "cleanup", "new_issue"}
+         "recap", "cleanup", "new_issue", "mute"}
     )  # fmt: skip
 
     def format_title(self, title: str, sub_title: str) -> Content:
@@ -431,6 +434,7 @@ class DeckApp(App[None]):
         self.resource_log = log  # its own cardak.db connection: events, crash banner, history
         self._crash: ResourceEvent | None = None
         self._cap_noticed = False  # the summary-limit notice shows once per run
+        self._muted: bool | None = None  # what `M` just set, for one snapshot (#195)
         self.waiting_only = False
         self.interval = interval
         self.raw: DeckSnapshot | None = None
@@ -565,6 +569,9 @@ class DeckApp(App[None]):
         self.call_from_thread(self.apply_snapshot, snap)
 
     def apply_snapshot(self, snap: DeckSnapshot) -> None:
+        if self._muted is not None:
+            # the first snapshot after `M` may have been built before it (#195)
+            snap, self._muted = replace(snap, muted=self._muted), None
         if snap == self.raw:
             return
         self.raw = snap
@@ -598,6 +605,8 @@ class DeckApp(App[None]):
         left = Text.assemble((self.title, "bold"))  # bold the name only, not a base style
         if self.sub_title:
             left.append(" · ", style="dim").append(self.sub_title)
+        if raw.muted:
+            left.append(" · ", style="dim").append("muted", style="yellow")
         limits = None if raw.plan_limits is None else limits_label(raw.plan_limits, time.time())
         self.query_one("#top", TopBar).show(left, limits)
 
@@ -950,6 +959,23 @@ class DeckApp(App[None]):
     def action_mobile(self) -> None:
         if self.web_link is not None:
             self.push_screen(QrScreen(self.web_link()))
+
+    def action_mute(self) -> None:
+        """`M`: every sound off, or back to what [notify] says (#195)."""
+        if self.raw is None:
+            return
+        if not self.source.can_add:
+            self.notify("Fix projects.toml before muting.", severity="error")
+            return
+        try:
+            muted = self.source.toggle_muted()
+        except ConfigError as e:
+            self.notify(escape(str(e)), severity="error")
+            return
+        self._muted = muted
+        self.raw = replace(self.raw, muted=muted)  # shown now; the next poll reads it back
+        self._show_top(self.raw)
+        self.notify("Sounds muted" if muted else "Sounds on")
 
     def action_pm_project(self) -> None:
         node = self._cursor_node()

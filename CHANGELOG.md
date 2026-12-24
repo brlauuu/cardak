@@ -14,6 +14,9 @@ for fixes, dependencies and internal work. See "Versioning and releases" in
 - `m` in the deck shows the phone page's QR code and link, to scan from the phone. With the web
   view off, no key or no network it says what to run instead, and it tells you when nothing is
   serving the page (#189).
+- `M` in the deck mutes every sound and brings them back: the waiting ping and the alerts go
+  quiet at once, your sound settings stay as they were, and the top bar says `muted`.
+  Notifications still show (#195).
 
 ### Changed
 

@@ -338,6 +338,17 @@ input, #70), `collectors/github.py` (every `gh` call, #68).
   hook's ping), **memory** (`core/daemon.THEME_BY_KIND`: the `memory`, `big` and `growth` alerts,
   and a loud crash report) and **other** (`busy`, `machine_busy`). The old `sound` key stands for
   waiting; a `sound = "off"` with no theme key set silences all three.
+- **Mute (#195):** `M` in the deck writes `[notify] muted = true` (`config.set_muted`, through
+  `LiveSource.toggle_muted`, which decides from the file and not from a snapshot: a failed
+  poll's knows nothing of it) and takes the key out again on the next press; no theme key is
+  touched, so unmuting needs nothing remembered. `alerts._play` checks it before anything else
+  (no pack is read), which covers the hook and the daemon: both get it with the config they
+  already read. `theme_sound` and `alerts.check` don't know about it, so a misnamed sound still
+  warns while muted. The top bar's left part ends with "muted"; the footer's label is "Mute"
+  in both states (a binding's label is fixed). A `[notify]` written with dotted keys or as an
+  inline table is refused before the mute is written (tomlkit took the mute and then couldn't
+  take it back); a table the mute itself added goes again with the unmute. The first snapshot
+  after `M` may have been built before it, so the deck puts its own state on that one.
 - Random's pool (`alerts.theme_pool`): the packs' `input.required` clips plus `sounds_dir` for
   waiting (the five bundled sounds only when no pack has one, which is the pre-#91 pool),
   `resource.limit` clips or `bell` for memory, and `chime` for other. A named sound is a bundled
@@ -1062,3 +1073,6 @@ input, #70), `collectors/github.py` (every `gh` call, #68).
   `qr_text` (rows × columns of one code, 37 × 19 cells), `config.load` at fan-in 18 (`m` reads
   the config again on each press, by design), and the dead-code candidates Textual calls
   (`QrScreen`'s `compose`, `on_mount`, `on_resize`, `action_close`, and `DeckApp.action_mobile`).
+- **#195 (mute)** adds `config.set_muted` and `LiveSource.toggle_muted`. Accepted: `config._read`
+  and `config.load` with one more caller each (the hotspot and fan-in accepted since #30 and
+  M7), and one more dead-code candidate (`DeckApp.action_mute`, called through the `M` binding).

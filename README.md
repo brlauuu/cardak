@@ -156,6 +156,11 @@ empty `""` is the same as leaving the key out. The older `sound` key still works
 `waiting_sound`; `sound = "off"` with none of the three set silences them all, as it did before
 there were three.
 
+**Mute.** `M` in the deck turns every sound off and on again. It writes `muted = true` to
+`[notify]` and removes it on the next press, so the sounds you chose come back as they were;
+the session hook and the alert service follow at once, and the top bar says `muted` meanwhile.
+Notifications still show.
+
 **Sound packs.** Copy packs in the openpeon format (a folder with `openpeon.json` and its clips)
 into `src/cardak/sounds/packs/` of an editable install. That folder is git-ignored and left out
 of builds. Random then plays the packs' "input required" clips when a session waits, their

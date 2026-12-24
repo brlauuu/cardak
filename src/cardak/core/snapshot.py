@@ -120,6 +120,7 @@ class DeckSnapshot:
     n_waiting: int = 0
     summary_capped: bool = False  # this month's summaries reached [summary] monthly_limit_usd
     summary_limit: float = 0.0
+    muted: bool = False  # [notify] muted: every sound is off (#195)
     machine: MachineSample | None = None
     machine_view: MachineView | None = None
     thresholds: Thresholds | None = None  # set whenever there is a machine sample

@@ -78,6 +78,7 @@ class NotifySettings:
     waiting_sound: str | None = None
     memory_sound: str | None = None
     other_sound: str | None = None
+    muted: bool = False  # the deck's `M` (#195): no sound at all, the keys above left as they are
 
     def theme_sound(self, theme: Theme) -> str:
         """`sound` predates the themes: it stands for the waiting one, and an "off" with no
@@ -336,13 +337,16 @@ def _notify(path: Path, data: Mapping[str, object]) -> NotifySettings:
     raw = data.get("notify", {})
     if not isinstance(raw, dict):
         raise ConfigError(path, "[notify] must be a table")
-    desktop, sound, sounds_dir = (
+    desktop, sound, sounds_dir, muted = (
         raw.get("desktop", True),
         raw.get("sound", "random"),
         raw.get("sounds_dir"),
+        raw.get("muted", False),
     )
     if not isinstance(desktop, bool):
         raise ConfigError(path, "[notify] desktop must be true or false")
+    if not isinstance(muted, bool):
+        raise ConfigError(path, "[notify] muted must be true or false")
     if not isinstance(sound, str):
         raise ConfigError(path, "[notify] sound must be a string")
     if sounds_dir is not None and not isinstance(sounds_dir, str):
@@ -352,6 +356,7 @@ def _notify(path: Path, data: Mapping[str, object]) -> NotifySettings:
         sound or "random",  # "" is the default spelled out, as for the theme keys (#116)
         Path(sounds_dir).expanduser() if sounds_dir else None,
         *_theme_sounds(path, raw),
+        muted=muted,
     )
 
 
@@ -627,6 +632,44 @@ def set_web_enabled(path: Path, enabled: bool) -> None:
         doc.add("web", table)
     _set_key(table, "enabled", enabled)
     text = tomlkit.dumps(doc)
+    _parse(path, text)
+    _atomic_write(path, target, text)
+
+
+def set_muted(path: Path, muted: bool) -> None:
+    """Set [notify] muted, or take the key out again: a mute changes nothing else, so
+    unmuting gives every theme back what it was set to (#195)."""
+    load(path)  # refuses a broken file before anything is written
+    target = path.resolve()
+    import tomlkit
+    from tomlkit.items import InlineTable, Table
+
+    doc = tomlkit.parse(_read(target) or "")
+    table = doc.get("notify")
+    if table is None:
+        if not muted:
+            return
+        table = tomlkit.table()
+        doc.add("notify", table)
+    # refused before the first write: a mute that can't be taken back is worse than none
+    if isinstance(table, InlineTable):
+        raise ConfigError(path, "[notify] is written as an inline table; edit it by hand")
+    if not isinstance(table, Table) or table.is_super_table():
+        raise ConfigError(path, "[notify] is written with dotted keys; edit it by hand")
+    if muted:
+        _set_key(table, "muted", True)
+    elif "muted" in table:
+        del table["muted"]
+    else:
+        return
+    from tomlkit.items import Null
+
+    added = all(isinstance(item, Null) for _, item in table.value.body)
+    if added:  # the table a mute added: nothing of the user's is in it
+        del doc["notify"]
+    text = tomlkit.dumps(doc)
+    if added and text.endswith("\n\n"):
+        text = text[:-1]  # the blank line tomlkit put above the table when it was last
     _parse(path, text)
     _atomic_write(path, target, text)
 
