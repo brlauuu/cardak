@@ -347,3 +347,31 @@ def test_limit_tiles() -> None:
 def test_page_has_tabs_and_gauges() -> None:
     for part in ('id="now"', 'id="pm"', 'id="trends"', 'id="gauges"', 'id="tabs"'):
         assert part in PAGE, part
+
+
+_DOM = """
+function el(tag, cls, text) { return {tag, cls, text: text === undefined ? null : text,
+  kids: [], attrs: {},
+  setAttribute(k, v) { this.attrs[k] = v; }, appendChild(k) { this.kids.push(k); }}; }
+const GITHUB = "https://github.com/";
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
+def test_a_band_links_to_a_new_issue() -> None:
+    # #198: a plain link, so a phone with GitHub's app opens the form there
+    band = "{repo: 'a/b', fetched_ago: 60, error: null, todo: [1, 2], onit: [], new_issue: %s}"
+    script = (
+        _DOM
+        + "".join(_js_function(f) for f in ("add", "age", "githubLink", "pmOpen", "pmHead"))
+        + f"const on = pmHead({band % "'https://github.com/a/b/issues/new'"}).kids;"
+        + f"const off = pmHead({band % 'null'}).kids;"
+        + f"const bad = pmHead({band % "'javascript:alert(1)'"}).kids;"
+        + "const none = pmHead({repo: null, fetched_ago: null, error: null, new_issue: null});"
+        + "console.log(JSON.stringify([on[0].text, on[1].text, on[1].tag, on[1].attrs, "
+        + "off.length, bad.length, none]));"
+    )
+    out = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
+    link = {"href": "https://github.com/a/b/issues/new", "target": "_blank", "rel": "noopener"}
+    assert json.loads(out.stdout) == ["2 open · fetched 1m ago", "New issue", "a", link, 1, 1, None]
+    assert "pmHead(b)" in _js_function("pmBand")

@@ -439,7 +439,9 @@ is read only while the deck runs: when it starts (if the last read is an hour ol
 on `R`, and shortly after a Claude session runs `gh issue …`, `gh pr …`, `gh release …` or
 `git push`. Local branches are re-read every few seconds without asking GitHub.
 
-On the phone page, **Projects** shows the same, as the deck last saw it.
+On the phone page, **Board** shows the same, as the deck last saw it. **New issue** beside a
+project's counts opens GitHub's new-issue form for it: in GitHub's app on a phone or tablet
+that has it, else in a new browser tab.
 
 ## Development
 

@@ -9,6 +9,12 @@ for fixes, dependencies and internal work. See "Versioning and releases" in
 
 ## Unreleased
 
+### Added
+
+- The phone page's Board has a **New issue** button for the picked project: it opens GitHub's
+  new-issue form, in GitHub's app on a phone or tablet that has it, else in a new browser tab
+  (#198).
+
 ## 0.24.0 — 2026-12-24
 
 ### Added
