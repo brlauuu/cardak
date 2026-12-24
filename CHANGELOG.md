@@ -9,6 +9,8 @@ for fixes, dependencies and internal work. See "Versioning and releases" in
 
 ## Unreleased
 
+## 0.24.0 — 2026-12-24
+
 ### Added
 
 - `m` in the deck shows the phone page's QR code and link, to scan from the phone. With the web
