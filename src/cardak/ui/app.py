@@ -114,7 +114,7 @@ class DeckSource(Protocol):
 
     def add_project(self, name: str, path: Path) -> None: ...
 
-    def set_muted(self, muted: bool) -> None: ...
+    def toggle_muted(self) -> bool: ...
 
     def set_look(
         self,
@@ -963,9 +963,8 @@ class DeckApp(App[None]):
         if not self.source.can_add:
             self.notify("Fix projects.toml before muting.", severity="error")
             return
-        muted = not self.raw.muted
         try:
-            self.source.set_muted(muted)
+            muted = self.source.toggle_muted()
         except ConfigError as e:
             self.notify(escape(str(e)), severity="error")
             return

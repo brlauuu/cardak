@@ -339,7 +339,8 @@ input, #70), `collectors/github.py` (every `gh` call, #68).
   and a loud crash report) and **other** (`busy`, `machine_busy`). The old `sound` key stands for
   waiting; a `sound = "off"` with no theme key set silences all three.
 - **Mute (#195):** `M` in the deck writes `[notify] muted = true` (`config.set_muted`, through
-  `LiveSource.set_muted`) and takes the key out again on the next press; no theme key is
+  `LiveSource.toggle_muted`, which decides from the file and not from a snapshot: a failed
+  poll's knows nothing of it) and takes the key out again on the next press; no theme key is
   touched, so unmuting needs nothing remembered. `alerts._play` checks it before anything else
   (no pack is read), which covers the hook and the daemon: both get it with the config they
   already read. `theme_sound` and `alerts.check` don't know about it, so a misnamed sound still

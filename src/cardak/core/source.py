@@ -637,6 +637,7 @@ class LiveSource:
                     error=str(e),
                     config_error=self._config_error,
                     config_warnings=self._warnings_now(),
+                    muted=self._config.notify.muted,
                 )
             )
         procs = self._sample([p.tty for p in panes if p.tty])
@@ -667,11 +668,15 @@ class LiveSource:
             config_mod.add_project(self.config_file, name, path)
             self._reload_if_changed(themes_now=False)
 
-    def set_muted(self, muted: bool) -> None:
-        """The deck's `M` (#195): the hook and the daemon read the same key."""
+    def toggle_muted(self) -> bool:
+        """The deck's `M` (#195): flips [notify] muted, which the hook and the daemon read
+        too, and says what it is now. Decided from the file as it is, not from a snapshot."""
         with self._lock:
+            self._reload_if_changed(themes_now=False)
+            muted = not self._config.notify.muted
             config_mod.set_muted(self.config_file, muted)
             self._reload_if_changed(themes_now=False)
+            return muted
 
 
 def _folders(spend: MonthSpend) -> list[str | None]:

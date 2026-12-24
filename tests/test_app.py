@@ -96,8 +96,9 @@ class StubSource:
         snap = self.snaps.pop(0) if len(self.snaps) > 1 else self.snaps[0]
         return replace(snap, muted=self.mutes[-1]) if self.mutes else snap
 
-    def set_muted(self, muted: bool) -> None:
-        self.mutes.append(muted)
+    def toggle_muted(self) -> bool:
+        self.mutes.append(not (self.mutes and self.mutes[-1]))
+        return self.mutes[-1]
 
     def add_project(self, name: str, path: Path) -> None:
         if self.fail_add:
@@ -2475,6 +2476,20 @@ async def test_shift_m_mutes_and_unmutes() -> None:
         assert source.mutes == [True, False]
         assert "Sounds on" in notices(app)
         assert "muted" not in _top(app)
+
+
+async def test_mute_follows_the_config_not_the_last_snapshot() -> None:
+    # #195: a snapshot from a failed poll knows nothing of the mute; the source decides
+    source = StubSource(SNAP)
+    source.mutes.append(True)
+    app = DeckApp(source, interval=3600)
+    async with app.run_test(size=(120, 30)) as pilot:
+        await settle(app, pilot)
+        app.raw = replace(SNAP, error="poll failed")
+        await pilot.press("M")
+        await pilot.pause()
+        assert source.mutes == [True, False]
+        assert "Sounds on" in notices(app)
 
 
 async def test_mute_needs_a_readable_config() -> None:

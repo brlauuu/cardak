@@ -30,9 +30,9 @@ mute and unmute from the deck that gives back exactly what each theme was set to
   `alerts.check` are unchanged: a misnamed sound still warns while muted.
 - `config.set_muted(path, muted)`: tomlkit edit in place. Muting sets the key (adding
   `[notify]` when missing); unmuting removes the key and writes nothing when it isn't there.
-- `LiveSource.set_muted(muted)` writes and reloads under its lock; `DeckSnapshot.muted` carries
+- `LiveSource.toggle_muted()` flips the key from the file as it is, under its lock, and returns the new state; `DeckSnapshot.muted` carries
   the state.
-- Deck: `M` ("Mute", a deck-only action) toggles from the last snapshot's state, notifies
+- Deck: `M` ("Mute", a deck-only action) asks the source to toggle (a failed poll's snapshot doesn't know the state), notifies
   "Sounds muted" / "Sounds on", and refreshes. A config that doesn't read: an error notice,
   nothing written. The top bar's left part ends with ` · muted` (yellow) while muted.
 - The footer label stays "Mute" in both states (my call: Textual's bindings have fixed
