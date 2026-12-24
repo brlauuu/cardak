@@ -61,7 +61,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .t-value { font-size: 24px; line-height: 1.15; font-weight: 650; font-variant-numeric: tabular-nums; }
 .tile progress { grid-column: 1 / -1; margin-top: 5px; }
 .t-sub { grid-column: 1 / -1; font-size: 12px; color: var(--muted); min-height: 17px;
-  font-variant-numeric: tabular-nums; }
+  font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .tile.lim-low .t-value { color: var(--waiting); }
 .tile.lim-critical .t-value { color: var(--over); }
 .tile.lim-unknown .t-value { color: var(--muted); }
@@ -151,7 +151,7 @@ h2 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: v
   border: 0; min-width: 0; }
 #sheet.page .trend h3 { font-size: 16px; margin: 0 0 2px; }
 #figure { background: var(--card); border: 1px solid var(--line); color: var(--text); border-radius: 10px;
-  min-height: 40px; padding: 6px 10px; font: inherit; font-size: 14px; margin: 0 0 8px; }
+  min-height: 40px; padding: 6px 10px; font: inherit; font-size: 16px; margin: 0 0 8px; }
 .range { margin: 0 2px 8px; }
 .trend { padding: 8px 0 6px; border-bottom: 1px solid var(--line); }
 .trend:last-child { border-bottom: none; }
@@ -329,7 +329,7 @@ function tile(label, value, sub, used, cls, graph) {
     bar.value = Math.min(used, 100);
     add(t, bar);
   }
-  return add(t, el("span", "t-sub ellipsis", sub || ""));
+  return add(t, el("span", "t-sub", sub || ""));
 }
 
 function readKey() {
@@ -795,7 +795,7 @@ function contextRow(r, c) {
 
 function renderTrends() {
   const body = $("sheet-body");
-  const panel = body.parentElement, scroll = panel.scrollTop;
+  const scroll = window.scrollY;  // a page scrolls with the window
   clear(body);
   add(body, el("h3", null, "Trends · last 30 days"));
   const pick = el("select");
@@ -821,14 +821,14 @@ function renderTrends() {
     if (!trends.context) { add(body, el("p", "muted", "loading…")); return; }
     body.insertBefore(el("p", "muted small range", "peak context per day, log scale · tap a day for its sessions"), rows);
     for (const r of trends.context.rows) add(rows, contextRow(r, trends.context));
-    panel.scrollTop = scroll;
+    window.scrollTo(0, scroll);
     return;
   }
   for (const r of trends.rows) if (r.figures[figure]) add(rows, trendRow(r));
   if (figure === "cost" && trends.unpriced.length) {
     add(body, el("p", "muted small", "no price: " + trends.unpriced.join(", ")));
   }
-  panel.scrollTop = scroll;
+  window.scrollTo(0, scroll);
 }
 
 async function loadTrends() {
@@ -942,12 +942,12 @@ function pmBand(b) {
 
 function renderPm() {
   const body = $("sheet-body");
-  const panel = body.parentElement, scroll = panel.scrollTop;
+  const scroll = window.scrollY;  // a page scrolls with the window
   clear(body);
   add(body, el("h3", null, "Board"));
   if (!pm.bands) { add(body, el("p", "muted", NO_BOARD)); return; }
   for (const b of pm.bands) add(body, pmBand(b));
-  panel.scrollTop = scroll;
+  window.scrollTo(0, scroll);
 }
 
 async function loadPm() {
@@ -988,12 +988,13 @@ function openPm() {
 }
 
 // Now is the list; Board and Trends replace it as pages (#188)
-let tabOn = "now";
+let tabOn = "now", nowAt = 0;
 function tab(name) {
+  if (name !== tabOn && tabOn === "now") nowAt = window.scrollY;  // before the list is hidden
   for (const t of ["now", "pm", "trends"]) $(t).classList.toggle("on", t === name);
   document.body.classList.toggle("paged", name !== "now");
   $("sheet").classList.toggle("page", name !== "now");
-  if (name !== tabOn) window.scrollTo(0, 0);
+  if (name !== tabOn) window.scrollTo(0, name === "now" ? nowAt : 0);
   tabOn = name;
 }
 
@@ -1023,7 +1024,8 @@ $("now").addEventListener("click", closeSheet);
 $("trends").addEventListener("click", openTrends);
 $("pm").addEventListener("click", openPm);
 $("sheet").addEventListener("click", (e) => { if (e.target === $("sheet") && tabOn === "now") closeSheet(); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && tabOn === "now") closeSheet(); });
+document.addEventListener("touchstart", () => {}, { passive: true });  // iOS: lets :active show on a tap
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") { poll(); loadTrends(); loadPm(); }
 });
