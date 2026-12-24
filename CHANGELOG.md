@@ -15,6 +15,14 @@ for fixes, dependencies and internal work. See "Versioning and releases" in
   view off, no key or no network it says what to run instead, and it tells you when nothing is
   serving the page (#189).
 
+### Changed
+
+- The phone page has a new look, made for a phone and an iPad: tiles for RAM, CPU, the plan's
+  two limits and the month's spend, tabs for Now, Board (the PM view) and Trends, each project's
+  facts as chips with its color on the card's edge, and Board and Trends as full pages. On an
+  iPad the waits sit beside the projects and the board's columns side by side. Board shows one
+  project at a time, picked from a row of pills, and on a phone one column at a time. (#188)
+
 ## 0.23.0 — 2026-11-22
 
 ### Added
