@@ -9,6 +9,8 @@ for fixes, dependencies and internal work. See "Versioning and releases" in
 
 ## Unreleased
 
+## 0.26.0 — 2026-12-26
+
 ### Added
 
 - The phone page and the landing page have a light and a dark look, both in the logo's colors:
