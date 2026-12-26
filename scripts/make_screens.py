@@ -1173,12 +1173,20 @@ def _webp(png: Path, out: Path) -> None:
 
 
 def _screenshot(
-    chrome: str, url: str, png: Path, width: int, height: int, scale: float = SCALE
+    chrome: str,
+    url: str,
+    png: Path,
+    width: int,
+    height: int,
+    scale: float = SCALE,
+    dark: bool = False,
 ) -> None:
     subprocess.run(
         [
             chrome,
             "--headless=new",
+            # a page that follows the device (the phone page, #199) is light in headless Chrome
+            *(["--force-dark-mode"] if dark else []),
             "--disable-gpu",
             "--hide-scrollbars",
             "--allow-file-access-from-files",
@@ -1391,7 +1399,8 @@ def phone_webp(chrome: str, out: Path, scratch: Path) -> tuple[Path, Path]:
     try:
         port = server.server_address[1]
         portrait = scratch / "phone-portrait.png"
-        _screenshot(chrome, f"http://127.0.0.1:{port}/#k={KEY}", portrait, *PHONE, scale=2)
+        url = f"http://127.0.0.1:{port}/#k={KEY}"
+        _screenshot(chrome, url, portrait, *PHONE, scale=2, dark=True)  # as the deck's slides
     finally:
         server.shutdown()
         server.server_close()

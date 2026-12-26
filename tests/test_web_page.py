@@ -375,3 +375,69 @@ def test_a_band_links_to_a_new_issue() -> None:
     link = {"href": "https://github.com/a/b/issues/new", "target": "_blank", "rel": "noopener"}
     assert json.loads(out.stdout) == ["2 open · fetched 1m ago", "New issue", "a", link, 1, 1, None]
     assert "pmHead(b)" in _js_function("pmBand")
+
+
+def _style() -> str:
+    found = re.search(r"<style>(.*?)</style>", PAGE, re.DOTALL)
+    assert found is not None
+    return found.group(1)
+
+
+def _vars(selector: str) -> str:
+    found = re.search(rf"{re.escape(selector)} \{{(.*?)\}}", _style(), re.DOTALL)
+    assert found is not None, selector
+    return " ".join(found.group(1).split())
+
+
+def test_page_has_a_light_and_a_dark_look() -> None:
+    # #199: the device picks until the button sets data-theme; the dark values are written twice
+    assert '<meta name="color-scheme" content="light dark">' in PAGE
+    light = _vars(":root")
+    by_device = _vars(':root:not([data-theme="light"])')
+    assert "@media (prefers-color-scheme: dark) { :root:not(" in PAGE
+    assert by_device == _vars(':root[data-theme="dark"]')
+    assert (
+        "--bg: #fbf8f2" in light and "--text: #0f2a44" in light and "color-scheme: light" in light
+    )
+    assert "--bg: #0b1826" in by_device and "color-scheme: dark" in by_device
+    names = set(re.findall(r"(--[a-z0-9-]+):", by_device))
+    assert names and names <= set(re.findall(r"(--[a-z0-9-]+):", light))
+
+
+def test_colors_live_in_the_themes() -> None:
+    # a color written into a rule would stay the same in both looks; the label chips are filled
+    # tiles with their own dark text, the same on either ground
+    rest = _style()
+    for selector in (":root", ':root:not([data-theme="light"])', ':root[data-theme="dark"]'):
+        found = re.search(rf"{re.escape(selector)} \{{(.*?)\}}", rest, re.DOTALL)
+        assert found is not None
+        rest = rest.replace(found.group(0), "")
+    rest = re.sub(r"/\*.*?\*/", "", rest, flags=re.DOTALL)
+    rest = "\n".join(x for x in rest.splitlines() if ".lc" not in x)
+    # what is left: the shade behind a sheet, and the chips' text
+    assert re.findall(r"#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)", rest) == [
+        "rgba(3, 9, 16, .62)",
+        "#111",
+    ]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
+def test_theme_cycles_and_survives_a_bad_store() -> None:
+    script = (
+        "let saved = null; let broken = false;"
+        "const localStorage = {getItem() {"
+        " if (broken) throw new Error('private'); return saved; }};"
+        'const THEMES = ["auto", "light", "dark"];'
+        + _js_function("storedTheme")
+        + _js_function("nextTheme")
+        + "const out = [storedTheme()]; saved = 'light'; out.push(storedTheme());"
+        + "saved = 'sepia'; out.push(storedTheme()); broken = true; out.push(storedTheme());"
+        + "out.push(nextTheme('auto'), nextTheme('light'), nextTheme('dark'));"
+        + "console.log(JSON.stringify(out));"
+    )
+    out = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
+    assert json.loads(out.stdout) == ["auto", "light", "auto", "auto", "light", "dark", "auto"]
+    assert 'const THEMES = ["auto", "light", "dark"];' in PAGE
+    assert 'id="theme" type="button" data-mode="auto"' in PAGE
+    assert 'localStorage.setItem("cardak-theme", t)' in PAGE
+    assert "applyTheme(storedTheme());" in PAGE
