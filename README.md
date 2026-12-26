@@ -374,6 +374,9 @@ turns on a read-only page for phones on your home network, served by the backgro
 and link again whenever you want to open the page on a phone: scan it, then bookmark the page or
 add it to the home screen. If the web view is off or has no key yet, `m` says what to run.
 
+The page is light or dark as the device is. The button in its top right corner picks one
+instead (device, light, dark), and that browser remembers it.
+
 ## Checkpoint and recap
 
 ```sh

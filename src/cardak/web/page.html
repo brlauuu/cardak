@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#0b1826">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" id="theme-color" content="#0b1826">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="cardak">
@@ -13,11 +13,30 @@
 <link rel="apple-touch-icon" href="/icon-180.png">
 <title>cardak</title>
 <style>
-/* the brand's Danube night as the ground, linen for text (#188) */
+/* two looks from the brand (#199): linen as the ground with Danube night for text, and the night
+   as the ground with linen for text (#188). The device picks, until the top bar's button sets
+   data-theme on <html>; the dark values are written twice, for the device's choice and the button's */
 :root {
+  --bg: #fbf8f2; --card: #ffffff; --raised: #f1e9da; --line: #e4dccd; --text: #0f2a44; --muted: #4a5d72;
+  --waiting: #b45309; --working: #1a7f43; --idle: #5f6f83; --over: #c8352b; --link: #1f5fa8;
+  --on-waiting: #ffffff; --waiting-soft: rgba(180, 83, 9, .12); --fact: #33475c; --pick: rgba(31, 95, 168, .12);
+  --s0: #0e7c86; --s1: #8e44ad; --s2: #a8770b; --s3: #3f8f2f; --s4: #1f6fc4; --s5: #c0392b; --s6: #5b5bd6; --s7: #c23fb0;
+  color-scheme: light;
+  --top: 52px; --tabs: 56px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #0b1826; --card: #132539; --raised: #1b3150; --line: #26405e; --text: #f1eadd; --muted: #8d9db1;
   --waiting: #f2a65a; --working: #5cc98a; --idle: #7f8ea3; --over: #ef6b6b; --link: #7db4ff;
-  --top: 52px; --tabs: 56px;
+  --on-waiting: #1a1206; --waiting-soft: rgba(242, 166, 90, .16); --fact: #c5d0de; --pick: rgba(125, 180, 255, .14);
+  --s0: #56b6c2; --s1: #c678dd; --s2: #e5c07b; --s3: #98c379; --s4: #61afef; --s5: #e06c75; --s6: #7fdbe6; --s7: #e08cf0;
+  color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --bg: #0b1826; --card: #132539; --raised: #1b3150; --line: #26405e; --text: #f1eadd; --muted: #8d9db1;
+  --waiting: #f2a65a; --working: #5cc98a; --idle: #7f8ea3; --over: #ef6b6b; --link: #7db4ff;
+  --on-waiting: #1a1206; --waiting-soft: rgba(242, 166, 90, .16); --fact: #c5d0de; --pick: rgba(125, 180, 255, .14);
+  --s0: #56b6c2; --s1: #c678dd; --s2: #e5c07b; --s3: #98c379; --s4: #61afef; --s5: #e06c75; --s6: #7fdbe6; --s7: #e08cf0;
+  color-scheme: dark;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text); }
@@ -38,6 +57,11 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 #fresh::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%;
   background: var(--working); margin-right: 6px; }
 #fresh:empty::before { display: none; }
+/* the theme button: the icon of what is picked (the device's, light, dark) */
+#theme { flex: none; width: 36px; height: 36px; margin-right: -6px; border-radius: 10px; color: var(--muted);
+  display: grid; place-items: center; }
+#theme svg { display: none; width: 18px; height: 18px; }
+#theme[data-mode="auto"] .i-auto, #theme[data-mode="light"] .i-light, #theme[data-mode="dark"] .i-dark { display: block; }
 #fresh.stale, #fresh.down { color: var(--waiting); }
 #fresh.stale::before, #fresh.down::before { background: var(--waiting); }
 #tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex;
@@ -47,7 +71,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   border-top: 2px solid transparent; }
 #tabs button.on { color: var(--text); border-top-color: var(--waiting); }
 .badge { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px;
-  background: var(--waiting); color: #1a1206; font-size: 11px; line-height: 18px; text-align: center; }
+  background: var(--waiting); color: var(--on-waiting); font-size: 11px; line-height: 18px; text-align: center; }
 .badge:empty { display: none; }
 #wrap { max-width: 1400px; margin: 0 auto;
   padding: 12px max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); }
@@ -102,14 +126,14 @@ h2 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: v
 .small { font-size: 12px; }
 .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tag { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 8px; color: var(--waiting);
-  background: rgba(242, 166, 90, .16); white-space: nowrap; align-self: center; }
+  background: var(--waiting-soft); white-space: nowrap; align-self: center; }
 .say { margin-top: 6px; font-size: 14px; overflow-wrap: anywhere; }
 .line { margin-top: 3px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .clear { display: flex; align-items: center; gap: 10px; color: var(--muted); }
 .proj { border-left: 4px solid var(--line); }
 .proj-head { cursor: pointer; min-height: 26px; }
 .facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 9px; }
-.fact { font-size: 12px; padding: 2px 8px; border-radius: 8px; background: var(--raised); color: #c5d0de;
+.fact { font-size: 12px; padding: 2px 8px; border-radius: 8px; background: var(--raised); color: var(--fact);
   font-variant-numeric: tabular-nums; white-space: nowrap; }
 .dots { display: inline-flex; gap: 4px; align-self: center; }
 .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; background: var(--idle); }
@@ -163,11 +187,11 @@ h2 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: v
 .bar.sel { outline: 1px solid var(--text); }
 .cplot { width: 100%; height: auto; display: block; margin: 6px 0 2px; }
 .cplot .grid { stroke: var(--line); stroke-width: .6; stroke-dasharray: 2 2; }
-.cplot .pick { fill: rgba(125, 180, 255, .14); }
+.cplot .pick { fill: var(--pick); }
 .cplot text { fill: var(--muted); font-size: 7px; }
 .cplot polyline { fill: none; stroke-width: 1.1; stroke-linejoin: round; }
-.s0 { stroke: #56b6c2; } .s1 { stroke: #c678dd; } .s2 { stroke: #e5c07b; } .s3 { stroke: #98c379; }
-.s4 { stroke: #61afef; } .s5 { stroke: #e06c75; } .s6 { stroke: #7fdbe6; } .s7 { stroke: #e08cf0; }
+.s0 { stroke: var(--s0); } .s1 { stroke: var(--s1); } .s2 { stroke: var(--s2); } .s3 { stroke: var(--s3); }
+.s4 { stroke: var(--s4); } .s5 { stroke: var(--s5); } .s6 { stroke: var(--s6); } .s7 { stroke: var(--s7); }
 .pills { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px 10px; padding: 0 16px; }
 .pills::-webkit-scrollbar { display: none; }
 .pill { flex: none; min-height: 38px; padding: 0 14px; border-radius: 19px; background: var(--card);
@@ -243,6 +267,7 @@ h2 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: v
     <button id="trends" type="button">Trends</button>
   </nav>
   <span id="fresh">connecting…</span>
+  <button id="theme" type="button" data-mode="auto" aria-label="Theme: device" title="Theme: device"><svg class="i-auto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18Z" fill="currentColor"/></svg><svg class="i-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="i-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
 </header>
 <div id="wrap">
 <section id="gauges"><div id="machine"></div><div id="limits"></div><div id="spend"></div></section>
@@ -278,6 +303,35 @@ let trends = null, trendsOpen = false, trendsTimer = null, figure = "cost", tren
 let pm = null, pmShown = false, pmTimer = null, pmPick = null, pmCol = "todo";
 const sentWith = new WeakMap();  // response -> the key its request carried
 const ctxDay = new Map();  // "<kind>/<name>" -> the day picked on its plot ("2026-10-25"), across refreshes
+
+// the theme (#199): the device's until the button picks one, kept in this browser
+const THEMES = ["auto", "light", "dark"];
+const THEME_NAMES = { auto: "device", light: "light", dark: "dark" };
+function storedTheme() {
+  try {
+    const t = localStorage.getItem("cardak-theme");
+    return THEMES.includes(t) ? t : "auto";
+  } catch (e) { return "auto"; }  // private mode
+}
+function nextTheme(t) { return THEMES[(THEMES.indexOf(t) + 1) % THEMES.length]; }
+function applyTheme(t) {
+  const root = document.documentElement, b = $("theme");
+  if (t === "auto") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", t);
+  b.setAttribute("data-mode", t);
+  b.setAttribute("aria-label", "Theme: " + THEME_NAMES[t]);
+  b.setAttribute("title", "Theme: " + THEME_NAMES[t]);
+  // the browser's own bar takes the ground's color
+  $("theme-color").setAttribute("content", getComputedStyle(root).getPropertyValue("--bg").trim());
+}
+function pickTheme() {
+  const t = nextTheme(storedTheme());
+  try { localStorage.setItem("cardak-theme", t); } catch (e) { /* private mode: this visit only */ }
+  applyTheme(t);
+}
+applyTheme(storedTheme());  // before anything is drawn
+$("theme").addEventListener("click", pickTheme);
+// the device changed its own: nothing to restyle (CSS follows it), but the browser's bar
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => applyTheme(storedTheme()));
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);

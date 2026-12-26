@@ -384,7 +384,7 @@ def test_feature_list_is_gone() -> None:
 
 def test_script_is_inline_and_small() -> None:
     scripts = re.findall(r"<script>(.*?)</script>", PAGE.read_text(), flags=re.S)
-    assert len(scripts) == 1 and len(scripts[0]) < 6000
+    assert len(scripts) == 1 and len(scripts[0]) < 7500  # 6000 before the theme (#199)
     assert "eval(" not in scripts[0]
 
 
@@ -551,3 +551,36 @@ def test_tagline_fits_a_320px_phone() -> None:
 def test_alt_text_says_what_the_add_dialog_shows() -> None:
     add = [a for a in _find(_page(), "img") if a.get("src") == "assets/screens/add.webp"][0]
     assert "/home/demo/code/blog" in add["alt"]
+
+
+def _block(css: str, selector: str) -> str:
+    """The declarations of the first rule with exactly this selector, whitespace folded."""
+    found = re.search(rf"(?m)^\s*{re.escape(selector)} \{{(.*?)\}}", css, flags=re.S)
+    assert found is not None, selector
+    return " ".join(found.group(1).split())
+
+
+def test_the_two_dark_blocks_are_the_same() -> None:
+    # #199: one for a device in dark mode, one for the button's choice; CSS can't share them
+    css = _css()
+    by_device = _block(css, ':root:not([data-theme="light"])')
+    assert "@media (prefers-color-scheme: dark) {\n    :root:not(" in css
+    assert by_device == _block(css, ':root[data-theme="dark"]')
+    assert "--bg: var(--night)" in by_device and "color-scheme: dark" in by_device
+    assert "color-scheme: light" in _block(css, ":root")
+
+
+def test_theme_button_cycles_and_is_remembered() -> None:
+    tags = _page()
+    button = _find(tags, "button", id="theme")
+    assert (
+        button and button[0]["data-mode"] == "auto" and button[0]["aria-label"] == "Theme: device"
+    )
+    assert "html:not(.js) #theme { display: none; }" in _css()  # it does nothing without the script
+    script = _script()
+    assert 'const THEMES = ["auto", "light", "dark"]' in script
+    assert 'localStorage.setItem("cardak-theme", t)' in script
+    assert "applyTheme(stored());" in script
+    # the wordmark's <picture> follows the device on its own: a picked theme overrides it
+    assert 'light: "not all", dark: "all"' in script
+    assert 'document.querySelector("header source").media = MEDIA[t]' in script

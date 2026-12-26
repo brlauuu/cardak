@@ -9,6 +9,13 @@ for fixes, dependencies and internal work. See "Versioning and releases" in
 
 ## Unreleased
 
+### Added
+
+- The phone page and the landing page have a light and a dark look, both in the logo's colors:
+  linen with Danube-night text, and the night with linen text. Each follows the device until
+  you press the theme button in its top right corner, which steps through device, light and
+  dark and is remembered in that browser. The phone page was dark only (#199).
+
 ## 0.25.0 — 2026-12-24
 
 ### Added

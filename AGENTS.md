@@ -691,6 +691,23 @@ input, #70), `collectors/github.py` (every `gh` call, #68).
   the code otherwise. Checked 2026-12-12 in a separate WezTerm 20240203 at 100×34 and 100×24:
   OpenCV's detector read the link from a capture of each window. (Textual's SVG export draws
   hairline seams between cells, which that detector doesn't read through; WezTerm draws none.)
+- **Light and dark (#199), on the phone page and the landing page alike:** the light values
+  are `:root`'s, the dark ones are written twice, in
+  `@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) }` for the device's
+  choice and in `:root[data-theme="dark"]` for the button's (CSS can't share them; a test on
+  each page keeps the two blocks equal). `#theme` steps device → light → dark, kept in
+  `localStorage["cardak-theme"]`; "device" is no attribute at all, so a page whose script
+  didn't run still follows the device. Each block sets `color-scheme`, which is also what an
+  SVG `<img>` (the phone page's mark) reads for its own `prefers-color-scheme`. On the phone
+  page every color is a variable (a test allows only the sheet's shade and the chips' text
+  outside the three blocks), and the script sets `<meta name="theme-color">` to the computed
+  `--bg`, again when the device changes. On the landing page the wordmark is a `<picture>`
+  that follows the device, so the script rewrites its `<source media>` (`all` / `not all`).
+  The light status colors were picked for 4.5:1 on the white cards, the plot's lines for 3:1.
+  Headless Chrome is a light device: `make_screens` shoots the phone slide with
+  `--force-dark-mode`, like the deck's slides. Checked 2026-12-26 in Chromium with the
+  device emulated light and dark: each choice on both pages, and a stored "light" on a dark
+  device after a reload.
 - **The page's layout (#188):** a sticky top bar (the mark, the version, the freshness dot),
   gauge tiles (RAM, CPU, the two plan limits, the month's spend), then waits and projects. The
   tabs (Now, Board for the PM view, Trends) are a bar fixed to the bottom under 720 px and a
